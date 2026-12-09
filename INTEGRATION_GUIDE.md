@@ -412,3 +412,42 @@ runtime response disagrees with these contracts, report the endpoint, installed
 package version, sanitized error and minimal reproduction. Do not publish tokens
 or account data in an issue. Security controls reduce risk; tests and a clean audit
 are not a guarantee that the platform cannot be compromised.
+
+## Server-side billing management authorization
+
+Use a project **secret** key only in a trusted server, never React, Vite public
+variables, URLs, browser storage or a public repository. Billing verifies key
+expiry and the project's current environment with Auth on every management call.
+A key for another project cannot read or modify its plans, refunds or revenue.
+Browser management uses a verified developer session with **owner/admin** project
+membership; normal project users and members cannot manage money.
+
+```sh
+# BILLING_URL and SLYXUP_SECRET_KEY are server environment variables.
+curl "$BILLING_URL/v1/admin/plans?projectId=$PROJECT_ID" \
+  -H "X-Secret-Key: $SLYXUP_SECRET_KEY"
+curl "$BILLING_URL/v1/billing/stats?projectId=$PROJECT_ID" \
+  -H "X-Secret-Key: $SLYXUP_SECRET_KEY"
+curl -X POST "$BILLING_URL/v1/admin/plans" \
+  -H "X-Secret-Key: $SLYXUP_SECRET_KEY" -H 'Content-Type: application/json' \
+  --data @plan.json
+```
+
+`plan.json` contains `projectId`, `name`, integer `amount` in currency minor units,
+`currency`, `interval` (`month`/`year`), optional `trialDays`, `features`,
+`isPopular`, `isActive`, and `sortOrder`. PATCH `/v1/admin/plans/:id` updates
+metadata. POST `/v1/admin/plans/:id/sync` creates a new provider price in the
+current test/live environment, including its trial period. Sync after changing
+price, currency, interval or trial terms; existing subscriptions retain their
+provider contract. DELETE `/v1/admin/plans/:id` archives the plan idempotently,
+stopping new purchases while retaining subscriptions and invoice history.
+
+GET `/v1/admin/refunds?projectId=…` lists review requests. POST
+`/v1/admin/refunds/:id/approve` or `/reject` takes JSON `{ "note": "…" }`.
+Approving submits a real provider adjustment; HTTP 202 and status `approved`
+mean awaiting Paddle, **not** money returned. Signed `adjustment.updated`
+notifications reconcile completion or rejection. A provider timeout requires
+manual reconciliation in Paddle before another attempt; do not blindly retry
+money movement. The queue never includes raw credentials in the actor field.
+Revenue stats separate trials from paying subscriptions and aggregate currency
+amounts separately; do not add different currencies together.

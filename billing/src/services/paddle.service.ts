@@ -176,7 +176,8 @@ export async function createPaddlePrice(
   productId: string,
   amount: number,
   currency: string,
-  interval: 'month' | 'year'
+  interval: 'month' | 'year',
+  trialDays = 0
 ): Promise<PaddlePrice> {
   return paddleFetch<PaddlePrice>(config, 'POST', '/prices', {
     description: `${interval}ly price for ${productId}`,
@@ -189,6 +190,8 @@ export async function createPaddlePrice(
       interval: interval === 'month' ? 'month' : 'year',
       frequency: 1,
     },
+    trial_period:
+      trialDays > 0 ? { interval: 'day', frequency: trialDays } : null,
     quantity: { minimum: 1, maximum: 1 },
     tax_mode: 'account_setting',
   });
@@ -362,16 +365,12 @@ export async function createFullRefundAdjustment(
       `Paddle transaction ${paddleTransactionId} has no line items — cannot build refund adjustment`
     );
   }
-  return paddleFetch<PaddleAdjustment>(
-    config,
-    'POST',
-    `/transactions/${encodeURIComponent(paddleTransactionId)}/adjustments`,
-    {
-      action: 'refund',
-      items: lineItems.map((li) => ({ item_id: li.id, type: 'full' })),
-      reason: reason.slice(0, 500),
-    }
-  );
+  return paddleFetch<PaddleAdjustment>(config, 'POST', '/adjustments', {
+    action: 'refund',
+    transaction_id: paddleTransactionId,
+    items: lineItems.map((li) => ({ item_id: li.id, type: 'full' })),
+    reason: reason.slice(0, 500),
+  });
 }
 
 // ── Webhook signature verification ──

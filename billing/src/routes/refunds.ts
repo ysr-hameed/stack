@@ -235,9 +235,7 @@ adminRefunds.post(
     const id = c.req.param('id');
     const { note } = c.req.valid('json');
     const db = getDb(c.env);
-    const decidedBy =
-      c.get('userId') ??
-      `bearer:${(c.req.header('Authorization') ?? '').slice(0, 12)}`;
+    const decidedBy = c.get('userId') ?? 'system:billing-admin';
 
     const req = await db
       .select()
@@ -265,8 +263,31 @@ adminRefunds.post(
     const { createFullRefundAdjustment, cancelSubscriptionAtPeriodEnd } =
       await import('../services/paddle.service');
 
+    // Atomically claim before contacting Paddle: concurrent approvals must not
+    // issue two money movements. A provider timeout remains approved/pending
+    // reconciliation; it must not become automatically retryable.
+    const claimed = await db
+      .update(refundRequests)
+      .set({
+        status: 'approved',
+        decidedBy,
+        decidedAt: new Date(),
+        adminNote: note ?? null,
+      })
+      .where(
+        and(eq(refundRequests.id, id), eq(refundRequests.status, 'pending'))
+      )
+      .returning()
+      .get();
+    if (!claimed)
+      return c.json(
+        { ok: false, error: 'Request already being reviewed' },
+        409
+      );
+
     // 1) Real Paddle refund. ANY failure → `failed`, never fake success.
     let adjustmentId: string;
+    let providerStatus: string | undefined;
     try {
       const adj = await createFullRefundAdjustment(
         config,
@@ -274,6 +295,7 @@ adminRefunds.post(
         note ?? req.reason
       );
       adjustmentId = adj.id;
+      providerStatus = adj.status;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error(
@@ -287,8 +309,9 @@ adminRefunds.post(
       await db
         .update(refundRequests)
         .set({
-          status: 'failed',
-          adminNote: `Paddle error: ${msg}`.slice(0, 1000),
+          status: 'approved',
+          adminNote:
+            'Provider result uncertain. Reconcile in Paddle before retrying.',
           decidedBy,
           decidedAt: new Date(),
           updatedAt: new Date(),
@@ -297,23 +320,34 @@ adminRefunds.post(
       return c.json({ ok: false, error: `Paddle refund failed: ${msg}` }, 502);
     }
 
-    // 2) Record approval + completion (Paddle adjustments apply immediately;
-    //    the adjustment.approved webhook flips the invoice to `refunded` too).
+    // 2) A provider pending_approval is not a completed refund. Signed adjustment
+    // webhooks reconcile the eventual approval or rejection.
     const now = new Date();
     const updated = await db
       .update(refundRequests)
       .set({
-        status: 'completed',
+        status:
+          providerStatus === 'approved'
+            ? 'completed'
+            : providerStatus === 'rejected'
+              ? 'failed'
+              : 'approved',
         paddleAdjustmentId: adjustmentId,
         adminNote: note ?? null,
         decidedBy,
         decidedAt: now,
-        refundedAt: now,
+        refundedAt: providerStatus === 'approved' ? now : null,
         updatedAt: now,
       })
       .where(eq(refundRequests.id, id))
       .returning()
       .get();
+
+    if (providerStatus !== 'approved')
+      return c.json(
+        { ok: true, refund: serialize(updated), subscriptionCanceled: false },
+        202
+      );
 
     await db
       .update(invoices)
@@ -388,9 +422,7 @@ adminRefunds.post(
         400
       );
     const db = getDb(c.env);
-    const decidedBy =
-      c.get('userId') ??
-      `bearer:${(c.req.header('Authorization') ?? '').slice(0, 12)}`;
+    const decidedBy = c.get('userId') ?? 'system:billing-admin';
 
     const req = await db
       .select()
@@ -422,9 +454,16 @@ adminRefunds.post(
         decidedAt: new Date(),
         updatedAt: new Date(),
       })
-      .where(eq(refundRequests.id, id))
+      .where(
+        and(eq(refundRequests.id, id), eq(refundRequests.status, 'pending'))
+      )
       .returning()
       .get();
+    if (!updated)
+      return c.json(
+        { ok: false, error: 'Request already being reviewed' },
+        409
+      );
     return c.json({ ok: true, refund: serialize(updated) });
   }
 );

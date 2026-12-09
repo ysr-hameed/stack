@@ -4,17 +4,17 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../lib/db';
 import { invoices, plans, subscriptions } from '../lib/schema';
 import type { Env } from '../middleware/auth';
-import { requireUser } from '../middleware/auth';
+import { requireAdmin } from '../middleware/auth';
 
 // ── GET /v1/billing/stats?projectId= — project aggregates for the dashboard ──
-// Same access model as invoices/subscription: any signed-in user. Aggregates
+// Only project owners/admins or project secret keys can read aggregates. They
 // are computed from this worker's own D1 (plans/subscriptions/invoices).
 const app = new Hono<{
   Bindings: Env['Bindings'];
   Variables: Env['Variables'];
 }>();
 
-app.use('*', requireUser);
+app.use('*', requireAdmin);
 
 app.get('/', async (c) => {
   const projectId = c.req.query('projectId');
@@ -66,13 +66,13 @@ app.get('/', async (c) => {
     if (s.status in byStatus) byStatus[s.status] += 1;
     else byStatus[s.status] = (byStatus[s.status] ?? 0) + 1;
   }
-  const paying = (byStatus.active ?? 0) + (byStatus.trialing ?? 0);
+  const paying = byStatus.active ?? 0;
 
   const planById = new Map(planRows.map((p) => [p.id, p]));
   const subsByPlan = new Map<string, number>();
   const mrrByCurrency: Record<string, number> = {};
   for (const s of subs) {
-    if (s.status !== 'active' && s.status !== 'trialing') continue;
+    if (s.status !== 'active') continue;
     subsByPlan.set(s.planId, (subsByPlan.get(s.planId) ?? 0) + 1);
     const plan = planById.get(s.planId);
     if (!plan) continue;

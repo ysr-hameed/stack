@@ -37,7 +37,7 @@ export async function csrfMiddleware(c: Context, next: Next) {
   //
   // Exemptions apply to MUTATIONS only. Safe methods always mint/expose the
   // token so SDKs can bootstrap via GET /v1/health.
-  if (isMachineCall(c)) {
+  if (isMachineCall(c) && !hasSessionCookie(c)) {
     await next();
     return;
   }

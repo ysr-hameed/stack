@@ -6,6 +6,7 @@ import {
   apiKeys,
   developers,
   projectDomains,
+  projectMembers,
   projects as projectsTable,
   users,
 } from '../lib/schema';
@@ -75,6 +76,30 @@ projects.get('/:id', async (c) => {
   const member = await ProjectService.isProjectMember(c.env, id, developerId);
   if (!member) return c.json({ ok: false, error: 'Forbidden' }, 403);
   return c.json({ ok: true, project });
+});
+
+// Billing verifies operator permissions here; ordinary project members cannot move money.
+projects.get('/:id/billing-access', async (c) => {
+  const developerId = c.get('developerId');
+  if (!developerId) return c.json({ ok: false, error: 'Unauthorized' }, 401);
+  const membership = await getDb(c.env)
+    .select({ role: projectMembers.role })
+    .from(projectMembers)
+    .where(
+      and(
+        eq(projectMembers.projectId, c.req.param('id')),
+        eq(projectMembers.developerId, developerId)
+      )
+    )
+    .get();
+  if (!membership || !['owner', 'admin'].includes(membership.role))
+    return c.json({ ok: false, error: 'Forbidden' }, 403);
+  c.header('Cache-Control', 'no-store');
+  return c.json({
+    ok: true,
+    projectId: c.req.param('id'),
+    userId: c.get('userId'),
+  });
 });
 
 // Project-scoped audit timeline — what the dashboard Audit tab reads.

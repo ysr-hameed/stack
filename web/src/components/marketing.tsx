@@ -11,47 +11,47 @@ export function Logo({ size = 30 }: { size?: number }) {
       className="shrink-0"
       style={{ imageRendering: 'pixelated', display: 'block' }}
     >
-      <g fill="#DC2626">
-        <rect x={8} y={8} width={6} height={6} />
-        <rect x={50} y={8} width={6} height={6} />
-        <rect x={8} y={14} width={6} height={6} />
-        <rect x={14} y={14} width={6} height={6} />
-        <rect x={44} y={14} width={6} height={6} />
-        <rect x={50} y={14} width={6} height={6} />
-        <rect x={8} y={20} width={6} height={6} />
-        <rect x={14} y={20} width={6} height={6} />
-        <rect x={20} y={20} width={6} height={6} />
-        <rect x={26} y={20} width={6} height={6} />
-        <rect x={32} y={20} width={6} height={6} />
-        <rect x={38} y={20} width={6} height={6} />
-        <rect x={44} y={20} width={6} height={6} />
-        <rect x={50} y={20} width={6} height={6} />
-        <rect x={8} y={26} width={6} height={6} />
-        <rect x={14} y={26} width={6} height={6} />
-        <rect x={26} y={26} width={6} height={6} />
-        <rect x={32} y={26} width={6} height={6} />
-        <rect x={44} y={26} width={6} height={6} />
-        <rect x={50} y={26} width={6} height={6} />
-        <rect x={8} y={32} width={6} height={6} />
-        <rect x={14} y={32} width={6} height={6} />
-        <rect x={20} y={32} width={6} height={6} />
-        <rect x={38} y={32} width={6} height={6} />
-        <rect x={44} y={32} width={6} height={6} />
-        <rect x={50} y={32} width={6} height={6} />
-        <rect x={14} y={38} width={6} height={6} />
-        <rect x={20} y={38} width={6} height={6} />
-        <rect x={38} y={38} width={6} height={6} />
-        <rect x={44} y={38} width={6} height={6} />
-        <rect x={20} y={44} width={6} height={6} />
-        <rect x={26} y={44} width={6} height={6} />
-        <rect x={32} y={44} width={6} height={6} />
-        <rect x={38} y={44} width={6} height={6} />
+      <g fill="#E2B35F">
+        <rect x="8" y="8" width="6" height="6" />
+        <rect x="50" y="8" width="6" height="6" />
+        <rect x="8" y="14" width="6" height="6" />
+        <rect x="50" y="14" width="6" height="6" />
+        <rect x="8" y="20" width="6" height="6" />
+        <rect x="14" y="20" width="6" height="6" />
+        <rect x="20" y="20" width="6" height="6" />
+        <rect x="26" y="20" width="6" height="6" />
+        <rect x="32" y="20" width="6" height="6" />
+        <rect x="38" y="20" width="6" height="6" />
+        <rect x="44" y="20" width="6" height="6" />
+        <rect x="50" y="20" width="6" height="6" />
+        <rect x="8" y="26" width="6" height="6" />
+        <rect x="14" y="26" width="6" height="6" />
+        <rect x="26" y="26" width="6" height="6" />
+        <rect x="32" y="26" width="6" height="6" />
+        <rect x="44" y="26" width="6" height="6" />
+        <rect x="50" y="26" width="6" height="6" />
+        <rect x="8" y="32" width="6" height="6" />
+        <rect x="14" y="32" width="6" height="6" />
+        <rect x="20" y="32" width="6" height="6" />
+        <rect x="38" y="32" width="6" height="6" />
+        <rect x="44" y="32" width="6" height="6" />
+        <rect x="50" y="32" width="6" height="6" />
+        <rect x="14" y="38" width="6" height="6" />
+        <rect x="20" y="38" width="6" height="6" />
+        <rect x="38" y="38" width="6" height="6" />
+        <rect x="44" y="38" width="6" height="6" />
+        <rect x="20" y="44" width="6" height="6" />
+        <rect x="26" y="44" width="6" height="6" />
+        <rect x="32" y="44" width="6" height="6" />
+        <rect x="38" y="44" width="6" height="6" />
       </g>
       <g fill="#7F1D1D">
-        <rect x={20} y={26} width={6} height={6} />
-        <rect x={38} y={26} width={6} height={6} />
-        <rect x={26} y={38} width={6} height={6} />
-        <rect x={32} y={38} width={6} height={6} />
+        <rect x="14" y="14" width="6" height="6" />
+        <rect x="44" y="14" width="6" height="6" />
+        <rect x="20" y="26" width="6" height="6" />
+        <rect x="38" y="26" width="6" height="6" />
+        <rect x="26" y="38" width="6" height="6" />
+        <rect x="32" y="38" width="6" height="6" />
       </g>
     </svg>
   );

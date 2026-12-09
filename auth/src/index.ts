@@ -226,6 +226,20 @@ async function handleKeyResolve(
   return c.json({ ok: true, projectId: info.projectId });
 }
 
+// Server-only key authorization. Never accept a secret in a URL or response.
+app.post('/v1/key/authorize', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  if (c.req.header('Origin'))
+    return c.json({ ok: false, error: 'Server requests only' }, 403);
+  const key = c.req.header('X-Secret-Key')?.trim();
+  if (!key?.startsWith('sk_'))
+    return c.json({ ok: false, error: 'Invalid secret key' }, 401);
+  const info = await ProjectService.verifyApiKey(c.env, key);
+  if (!info || info.type !== 'secret')
+    return c.json({ ok: false, error: 'Invalid secret key' }, 401);
+  return c.json({ ok: true, projectId: info.projectId });
+});
+
 app.get('/v1/key/resolve', async (c) => {
   const key = c.req.query('key');
   return handleKeyResolve(c, key);

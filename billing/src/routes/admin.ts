@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator';
-import { and, asc, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { getDb } from '../lib/db';
 import { notFound } from '../lib/http';
@@ -56,7 +56,8 @@ app.post('/', zValidator('json', planCreateSchema), async (c) => {
         product.id,
         body.amount,
         body.currency,
-        body.interval
+        body.interval,
+        body.trialDays
       );
       paddlePriceId = price.id;
       if (environment === 'live') paddleLivePriceId = price.id;
@@ -88,7 +89,7 @@ app.patch('/:id', zValidator('json', planUpdateSchema), async (c) => {
   const db = getDb(c.env);
   const updated = await db
     .update(plans)
-    .set(body)
+    .set({ ...body, updatedAt: new Date() })
     .where(eq(plans.id, id))
     .returning()
     .get();
@@ -112,7 +113,8 @@ app.post('/:id/sync', async (c) => {
       product.id,
       plan.amount,
       plan.currency,
-      plan.interval as 'month' | 'year'
+      plan.interval as 'month' | 'year',
+      plan.trialDays
     );
     const updated = await db
       .update(plans)
@@ -191,11 +193,11 @@ app.delete('/:id', async (c) => {
   const db = getDb(c.env);
   const deactivated = await db
     .update(plans)
-    .set({ isActive: false })
-    .where(and(eq(plans.id, id), eq(plans.isActive, true)))
+    .set({ isActive: false, updatedAt: new Date() })
+    .where(eq(plans.id, id))
     .returning()
     .get();
-  if (!deactivated) throw notFound('Plan not found or already inactive');
+  if (!deactivated) throw notFound('Plan not found');
   return c.json({ ok: true, plan: deactivated });
 });
 

@@ -49,7 +49,12 @@ app.use('*', async (c, next) => {
   };
   let allow = false;
   // Pages previews + product subdomains — always safe for CORS
-  if (origin === 'https://slyxup.com' || origin === 'https://www.slyxup.com' || origin.endsWith('.pages.dev') || origin.endsWith('.slyxup.com'))
+  if (
+    origin === 'https://slyxup.com' ||
+    origin === 'https://www.slyxup.com' ||
+    origin.endsWith('.pages.dev') ||
+    origin.endsWith('.slyxup.com')
+  )
     allow = true;
   if (
     !allow &&
@@ -240,7 +245,7 @@ app.get('/success', (c) => {
 (function () {
   var TXN = ${JSON.stringify(txnId)};
   var PROJECT = ${JSON.stringify(projectId)};
-  var ORIGIN = ${JSON.stringify(origin)};
+  var ORIGIN = ${JSON.stringify(origin).replace(/</g, '\\u003c')};
   var root = document.getElementById('root');
   var countdown = 8, timer = null;
   function esc(s) { return String(s).replace(/[<>&"]/g, function (ch) { return ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'})[ch]; }); }
@@ -359,7 +364,7 @@ app.get('/pay', (c) => {
 (function () {
   var TXN = ${JSON.stringify(txnId)};
   var PROJECT = ${JSON.stringify(projectId)};
-  var SUCCESS = ${JSON.stringify(successUrl)};
+  var SUCCESS = ${JSON.stringify(successUrl).replace(/</g, '\\u003c')};
   var msg = document.getElementById('msg');
   var actions = document.getElementById('actions');
   function setStatus(text) {
@@ -542,10 +547,7 @@ app.onError((err, c) => {
       stack: err instanceof Error ? err.stack : undefined,
     })
   );
-  return c.json(
-    { ok: false, error: 'Internal Server Error', detail: errMsg },
-    500
-  );
+  return c.json({ ok: false, error: 'Internal Server Error' }, 500);
 });
 
 export default {

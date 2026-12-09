@@ -7,6 +7,7 @@ import {
   checkoutIntents,
   invoices,
   plans,
+  refundRequests,
   subscriptions,
   webhookEvents,
 } from '../lib/schema';
@@ -62,6 +63,7 @@ interface TxData {
 }
 
 interface AdjustmentData {
+  id?: string;
   action?: string;
   status?: string;
   transaction_id?: string;
@@ -401,9 +403,23 @@ async function applyAdjustment(
   data: AdjustmentData,
   occurredAt: string
 ): Promise<void> {
-  // Approved refunds flip the original transaction's invoice to refunded
-  if (data.action !== 'refund' || data.status !== 'approved') return;
-  if (!data.transaction_id) return;
+  if (data.action !== 'refund' || !data.transaction_id) return;
+  if (data.id && (data.status === 'approved' || data.status === 'rejected')) {
+    await db
+      .update(refundRequests)
+      .set({
+        status: data.status === 'approved' ? 'completed' : 'failed',
+        refundedAt: data.status === 'approved' ? new Date(occurredAt) : null,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(refundRequests.paddleAdjustmentId, data.id),
+          eq(refundRequests.status, 'approved')
+        )
+      );
+  }
+  if (data.status !== 'approved') return;
   await db
     .update(invoices)
     .set({ status: 'refunded', updatedAt: new Date(), lastEventAt: occurredAt })

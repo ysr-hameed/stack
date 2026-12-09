@@ -1,5 +1,6 @@
 import { createMiddleware } from 'hono/factory';
 import { getBillingConfig } from '../lib/config';
+import { timingSafeEqualStr } from '../lib/crypto';
 
 export type Env = {
   Bindings: {
@@ -117,51 +118,84 @@ export const requireUser = createMiddleware<Env>(async (c, next) => {
   }
 });
 
-/** Bearer BILLING_ADMIN_SECRET guard for plan management (CLI / curl / dashboard-less ops)
- * Also allows project owners via their developer session (so dashboard can manage its own plans without the admin secret)
- */
+/** Project-bound management authorization. Sessions need owner/admin membership;
+ * project secret keys authorize only their own project. Never fall back from an
+ * invalid supplied machine credential to an ambient browser cookie. */
 export const requireAdmin = createMiddleware<Env>(async (c, next) => {
-  const secret = c.env.BILLING_ADMIN_SECRET;
-  const auth = c.req.header('Authorization');
-  if (secret && auth === `Bearer ${secret}`) {
+  c.header('Cache-Control', 'no-store');
+  const bearer = c.req.header('Authorization')?.replace(/^Bearer /, '');
+  const key =
+    c.req.header('X-Secret-Key') ??
+    (bearer?.startsWith('sk_') ? bearer : undefined);
+  const globalSecret = c.env.BILLING_ADMIN_SECRET;
+  if (globalSecret && bearer && timingSafeEqualStr(bearer, globalSecret)) {
+    if (c.req.header('Origin'))
+      return c.json({ ok: false, error: 'Server requests only' }, 403);
+    c.set('userId', 'system:billing-admin');
     await next();
     return;
   }
-  // Fallback: allow project owner via session (dashboard UX) — try AUTH_DB first, then HTTP
-  const token = getSessionToken(c);
-  if (token) {
-    try {
-      const nowSec = Math.floor(Date.now() / 1000);
-      const row = c.env.AUTH_DB
-        ? await c.env.AUTH_DB.prepare(
-            'SELECT s.user_id FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ? AND u.blocked = 0 AND u.email_verified = 1 AND u.deleted_at IS NULL LIMIT 1'
-          )
-            .bind(token, nowSec)
-            .first<{ user_id: string }>()
-        : null;
-      if (row) {
-        c.set('userId', row.user_id);
-        await next();
-        return;
-      }
-    } catch {}
-    try {
-      const authUrl = getBillingConfig(
-        c.env as unknown as Record<string, string | undefined>
-      ).authUrl;
-      const res = await fetch(`${authUrl}/v1/session`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        user?: { id: string };
-      };
-      if (res.ok && data.ok && data.user) {
-        c.set('userId', data.user.id);
-        await next();
-        return;
-      }
-    } catch {}
+
+  // Resource IDs are resolved from billing's own database, never from a caller's
+  // claimed projectId. A mismatched query/body cannot retarget another project.
+  let projectId = c.req.query('projectId');
+  const resource = c.req.path.match(/^\/v1\/admin\/(plans|refunds)\/([^/]+)/);
+  if (resource) {
+    const sql =
+      resource[1] === 'plans'
+        ? 'SELECT project_id FROM plans WHERE id = ?'
+        : 'SELECT project_id FROM refund_requests WHERE id = ?';
+    const row = await c.env.DB.prepare(sql)
+      .bind(decodeURIComponent(resource[2]))
+      .first<{ project_id: string }>();
+    if (!row) return c.json({ ok: false, error: 'Not found' }, 404);
+    projectId = row.project_id;
+  } else if (c.req.method === 'POST') {
+    const body = await c.req.json<{ projectId?: unknown }>().catch(() => null);
+    if (typeof body?.projectId === 'string') projectId = body.projectId;
   }
-  return c.json({ ok: false, error: 'Unauthorized' }, 401);
+  if (!projectId)
+    return c.json({ ok: false, error: 'projectId required' }, 400);
+  const authUrl = getBillingConfig(
+    c.env as unknown as Record<string, string | undefined>
+  ).authUrl;
+  try {
+    if (key !== undefined) {
+      if (c.req.header('Origin') || !key.startsWith('sk_'))
+        return c.json({ ok: false, error: 'Server secret key required' }, 403);
+      const res = await fetch(`${authUrl}/v1/key/authorize`, {
+        method: 'POST',
+        headers: { 'X-Secret-Key': key },
+        signal: AbortSignal.timeout(10000),
+      });
+      const data = (await res.json()) as { ok?: boolean; projectId?: string };
+      if (!res.ok || !data.ok || data.projectId !== projectId)
+        return c.json({ ok: false, error: 'Forbidden' }, 403);
+      c.set('userId', `project:${projectId}`);
+    } else {
+      const token = getSessionToken(c);
+      if (!token) return c.json({ ok: false, error: 'Unauthorized' }, 401);
+      const res = await fetch(
+        `${authUrl}/v1/projects/${encodeURIComponent(projectId)}/billing-access`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(10000),
+        }
+      );
+      const data = (await res.json()) as {
+        ok?: boolean;
+        projectId?: string;
+        userId?: string;
+      };
+      if (!res.ok || !data.ok || data.projectId !== projectId || !data.userId)
+        return c.json({ ok: false, error: 'Forbidden' }, 403);
+      c.set('userId', data.userId);
+    }
+  } catch {
+    return c.json(
+      { ok: false, error: 'Authorization service unavailable' },
+      503
+    );
+  }
+  await next();
 });
