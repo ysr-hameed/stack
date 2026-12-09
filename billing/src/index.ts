@@ -49,7 +49,7 @@ app.use('*', async (c, next) => {
   };
   let allow = false;
   // Pages previews + product subdomains — always safe for CORS
-  if (origin.endsWith('.pages.dev') || origin.endsWith('.slyxup.com'))
+  if (origin === 'https://slyxup.com' || origin === 'https://www.slyxup.com' || origin.endsWith('.pages.dev') || origin.endsWith('.slyxup.com'))
     allow = true;
   if (
     !allow &&

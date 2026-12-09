@@ -13,7 +13,7 @@
     "PAYMENT_SUCCESS_URL": "https://stack.slyxup.com/checkout/success",
     "AUTH_URL": "https://auth-slyxup-com.auth-0f4.workers.dev",
     "APP_URL": "https://stack.slyxup.com",
-    "CORS_ORIGINS": "https://stack.slyxup.com,https://email.slyxup.com,https://prompt.slyxup.com,https://soffice.slyxup.com,http://localhost:5173,http://localhost:3002",
+    "CORS_ORIGINS": "https://slyxup.com,https://www.slyxup.com,https://stack.slyxup.com,https://email.slyxup.com,https://prompt.slyxup.com,https://soffice.slyxup.com,http://localhost:5173,http://localhost:3002",
     "PADDLE_DEFAULT_ENVIRONMENT": "test"
   },
   "d1_databases": [{
