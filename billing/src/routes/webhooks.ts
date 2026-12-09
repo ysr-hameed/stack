@@ -15,7 +15,7 @@ import {
 import {
   getPaddleConfig,
   getPaddleWebhookSecrets,
-  resolveProjectEnvironment,
+  verifyPaddleWebhookEnvironment,
 } from '../services/paddle-config';
 import {
   type PaddleConfig,
@@ -104,7 +104,8 @@ async function applySubscriptionEvent(
   db: ReturnType<typeof getDb>,
   data: SubData,
   occurredAt: string,
-  config: PaddleConfig
+  config: PaddleConfig,
+  environment: 'test' | 'live'
 ): Promise<void> {
   const priceId = data.items?.[0]?.price?.id;
   // Subscriptions are single-seat (prices locked to quantity 1). A quantity
@@ -251,10 +252,7 @@ async function applySubscriptionEvent(
     userId,
     projectId,
     planId,
-    environment:
-      config.environment === 'production'
-        ? ('live' as const)
-        : ('test' as const),
+    environment,
     status: mapSubStatus(data.status),
     currentPeriodStart: parseDate(data.current_billing_period?.starts_at),
     currentPeriodEnd: parseDate(data.current_billing_period?.ends_at),
@@ -299,24 +297,28 @@ async function applySubscriptionEvent(
 async function applyTransactionCompleted(
   db: ReturnType<typeof getDb>,
   data: TxData,
-  occurredAt: string
+  occurredAt: string,
+  environment: 'test' | 'live'
 ): Promise<void> {
   if (!data.id) return;
   const total = Number(data.details?.totals?.total ?? Number.NaN);
   if (!Number.isFinite(total)) return;
 
   let subscriptionId: string | undefined;
-  let environment: 'test' | 'live' | null = null;
   const intent = await db
     .select()
     .from(checkoutIntents)
     .where(eq(checkoutIntents.paddleTransactionId, data.id))
     .get();
-  environment = intent?.environment ?? null;
+  const intentEnvironment = intent?.environment ?? null;
+  let invoiceEnvironment: 'test' | 'live' | null =
+    intentEnvironment ?? environment;
   let userId = intent?.userId;
   let projectId = intent?.projectId;
   if (intent && data.customer_id !== intent.paddleCustomerId)
     throw new Error('Transaction customer mismatch');
+  if (intentEnvironment && intentEnvironment !== environment)
+    throw new Error('Transaction environment mismatch');
 
   if (data.subscription_id) {
     const sub = await db
@@ -331,7 +333,7 @@ async function applyTransactionCompleted(
       .get();
     if (sub) {
       subscriptionId = sub.id;
-      environment ??= sub.environment;
+      invoiceEnvironment ??= sub.environment;
       userId ??= sub.userId;
       projectId ??= sub.projectId;
     }
@@ -347,7 +349,7 @@ async function applyTransactionCompleted(
       paddleTransactionId: data.id,
       lastEventAt: occurredAt,
       subscriptionId: subscriptionId ?? null,
-      environment,
+      environment: invoiceEnvironment,
       userId,
       projectId,
       amount: total,
@@ -376,7 +378,8 @@ async function applyTransactionCompleted(
 async function applyTransactionCanceled(
   db: ReturnType<typeof getDb>,
   data: TxData,
-  occurredAt: string
+  occurredAt: string,
+  environment: 'test' | 'live'
 ): Promise<void> {
   if (!data.id) return;
   // Set invoice to pending if it was previously marked paid
@@ -386,6 +389,7 @@ async function applyTransactionCanceled(
     .where(
       and(
         eq(invoices.paddleTransactionId, data.id),
+        eq(invoices.environment, environment),
         or(isNull(invoices.lastEventAt), lt(invoices.lastEventAt, occurredAt))
       )
     );
@@ -395,7 +399,8 @@ async function applyTransactionCanceled(
 async function applyTransactionPartiallyRefunded(
   db: ReturnType<typeof getDb>,
   data: TxData,
-  occurredAt: string
+  occurredAt: string,
+  environment: 'test' | 'live'
 ): Promise<void> {
   if (!data.id) return;
   await db
@@ -404,6 +409,7 @@ async function applyTransactionPartiallyRefunded(
     .where(
       and(
         eq(invoices.paddleTransactionId, data.id),
+        eq(invoices.environment, environment),
         or(isNull(invoices.lastEventAt), lt(invoices.lastEventAt, occurredAt))
       )
     );
@@ -412,7 +418,8 @@ async function applyTransactionPartiallyRefunded(
 async function applyAdjustment(
   db: ReturnType<typeof getDb>,
   data: AdjustmentData,
-  occurredAt: string
+  occurredAt: string,
+  environment: 'test' | 'live'
 ): Promise<void> {
   if (data.action !== 'refund' || !data.transaction_id) return;
   if (data.id && (data.status === 'approved' || data.status === 'rejected')) {
@@ -437,6 +444,7 @@ async function applyAdjustment(
     .where(
       and(
         eq(invoices.paddleTransactionId, data.transaction_id),
+        eq(invoices.environment, environment),
         or(isNull(invoices.lastEventAt), lt(invoices.lastEventAt, occurredAt))
       )
     );
@@ -495,20 +503,13 @@ app.post('/paddle', async (c) => {
     return c.json({ ok: false, error: 'Billing not configured' }, 501);
 
   const raw = await c.req.text();
-  let validSignature = false;
-  for (const secret of secrets) {
-    if (
-      !(await verifyWebhookSignature(
-        c.req.header('Paddle-Signature'),
-        raw,
-        secret
-      ))
-    ) {
-      validSignature = true;
-      break;
-    }
-  }
-  if (!validSignature)
+  const environment = await verifyPaddleWebhookEnvironment(
+    c.env,
+    c.req.header('Paddle-Signature'),
+    raw,
+    verifyWebhookSignature
+  );
+  if (!environment)
     return c.json({ ok: false, error: 'signature mismatch' }, 401);
 
   let event: PaddleEvent;
@@ -621,15 +622,23 @@ app.post('/paddle', async (c) => {
       }
       if (!projectId)
         throw new Error('Subscription project attribution missing');
-      const config = getPaddleConfig(
-        c.env,
-        await resolveProjectEnvironment(c.env, projectId)
-      );
+      const config = getPaddleConfig(c.env, environment);
+      const intentId = subData.custom_data?.checkoutIntentId;
+      if (intentId) {
+        const intent = await db
+          .select({ environment: checkoutIntents.environment })
+          .from(checkoutIntents)
+          .where(eq(checkoutIntents.id, intentId))
+          .get();
+        if (intent?.environment && intent.environment !== environment)
+          throw new Error('Webhook environment does not match checkout');
+      }
       await applySubscriptionEvent(
         db,
         event.data as unknown as SubData,
         occurredAt,
-        config
+        config,
+        environment
       );
     } else if (
       event.event_type === 'transaction.completed' ||
@@ -638,23 +647,31 @@ app.post('/paddle', async (c) => {
       await applyTransactionCompleted(
         db,
         event.data as unknown as TxData,
-        occurredAt
+        occurredAt,
+        environment
       );
     } else if (event.event_type === 'adjustment.updated') {
-      await applyAdjustment(db, event.data as AdjustmentData, occurredAt);
+      await applyAdjustment(
+        db,
+        event.data as AdjustmentData,
+        occurredAt,
+        environment
+      );
     } else if (event.event_type === 'transaction.canceled') {
       // B4
       await applyTransactionCanceled(
         db,
         event.data as unknown as TxData,
-        occurredAt
+        occurredAt,
+        environment
       );
     } else if (event.event_type === 'transaction.partially_refunded') {
       // B4
       await applyTransactionPartiallyRefunded(
         db,
         event.data as unknown as TxData,
-        occurredAt
+        occurredAt,
+        environment
       );
     }
 

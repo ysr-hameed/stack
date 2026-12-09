@@ -11,7 +11,7 @@ describe('webhook delivery retry', () => {
   const set = vi.fn();
   const returning = vi.fn();
   beforeEach(() => {
-    vi.resetAllMocks();
+    vi.clearAllMocks();
     returning.mockResolvedValue([]);
     const query = { select: vi.fn(), from: vi.fn(), where: vi.fn(), insert: vi.fn(), update: vi.fn(), get, values, set, returning };
     for (const method of [query.select, query.from, query.where, query.insert, query.update, set]) method.mockReturnValue(query);

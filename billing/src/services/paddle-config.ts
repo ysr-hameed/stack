@@ -122,3 +122,31 @@ export function selectPlanPrice(
       : 'This test project has no Paddle sandbox price configured for this plan'
   );
 }
+
+/** Resolve which configured Paddle webhook secret authenticated this request. */
+export async function verifyPaddleWebhookEnvironment(
+  env: BillingBindings,
+  signature: string | undefined,
+  rawBody: string,
+  verify: (
+    signature: string | undefined,
+    body: string,
+    secret: string
+  ) => Promise<string | null>
+): Promise<BillingEnvironment | null> {
+  const candidates: Array<[BillingEnvironment, string | undefined]> = [
+    ['test', env.PADDLE_SANDBOX_WEBHOOK_SECRET ?? env.PADDLE_WEBHOOK_SECRET],
+    ['live', env.PADDLE_PRODUCTION_WEBHOOK_SECRET],
+  ];
+  const valid = await Promise.all(
+    candidates.map(async ([environment, secret]) =>
+      secret && (await verify(signature, rawBody, secret)) === null
+        ? environment
+        : null
+    )
+  );
+  const matches = valid.filter(
+    (value): value is BillingEnvironment => value !== null
+  );
+  return matches.length === 1 ? matches[0] : null;
+}
