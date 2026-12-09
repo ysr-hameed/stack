@@ -19,7 +19,7 @@ jobs:
     if: github.repository == 'ysr-hameed/stack' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
       - name: Reject stale deployment revisions
         env:
@@ -28,8 +28,8 @@ jobs:
         run: |
           current=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           test "$DEPLOY_SHA" = "$current" || { echo "Main has moved; deploy its latest verified revision."; exit 1; }
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck && pnpm lint && pnpm build && pnpm test
@@ -39,10 +39,10 @@ jobs:
     runs-on: ubuntu-latest
     # Deploy auth on every push to main (auth depends on @slyxup/core, so package changes must redeploy)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter auth db:migrate:remote && pnpm --filter auth run deploy
@@ -55,10 +55,10 @@ jobs:
     runs-on: ubuntu-latest
     # Vite assets + docs/verification proxy Worker at stack.slyxup.com.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
@@ -72,10 +72,10 @@ jobs:
     runs-on: ubuntu-latest
     # Deploy billing on every push (depends on packages)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter billing db:migrate:remote && pnpm --filter billing run deploy
