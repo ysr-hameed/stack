@@ -6,9 +6,13 @@ packages:
   - "examples/*"
 
 overrides:
+  ws: ^8.23.1
+  terser: ^5.51.4
+  launch-editor: ^2.14.2
+  happy-dom: ^21.0.4
   postcss: ^8.5.23
   sharp: ^0.35.5
-  next: 15.5.27
+  next: ^15.5.29
   source-map-js: ^1.2.2
   '@esbuild-kit/core-utils>esbuild': ^0.25.12
 

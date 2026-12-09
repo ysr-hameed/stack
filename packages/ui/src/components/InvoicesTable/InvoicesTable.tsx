@@ -1,6 +1,7 @@
 'use client';
 
 import type { CSSProperties } from 'react';
+import { formatMoney } from '../../lib/money';
 import { useScopedTheme } from '../../lib/scoped-theme';
 import { injectStyles } from '../../styles';
 import type { SlyxUpTheme } from '../../theme';
@@ -45,10 +46,7 @@ export function InvoicesTable({
         (totals.get(invoice.currency) ?? 0) + invoice.amount
       );
   }
-  const money = (amount: number, currency: string) =>
-    new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(
-      amount / 100
-    );
+  const money = formatMoney;
   return (
     <div ref={ref} className={`slx-card ${className ?? ''}`} style={style}>
       <h3 style={{ fontSize: 15, fontWeight: 600, marginBottom: 12 }}>

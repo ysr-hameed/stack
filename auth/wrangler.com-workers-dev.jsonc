@@ -9,6 +9,7 @@
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   "vars": {
     "APP_URL": "https://email.slyxup.com",
+    "EMAIL_LINK_URL": "https://stack.slyxup.com",
     "API_URL": "https://auth-slyxup-com.auth-0f4.workers.dev",
     "HOSTED_AUTH_URL": "https://auth-slyxup-com.auth-0f4.workers.dev",
     "CORS_ORIGINS": "https://email.slyxup.com,https://stack.slyxup.com,https://prompt.slyxup.com,https://soffice.slyxup.com,http://localhost:3000,http://localhost:5173,http://localhost:8787",

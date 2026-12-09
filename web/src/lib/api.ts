@@ -68,7 +68,9 @@ function authHeaders(): Record<string, string> {
   return t ? { Authorization: `Bearer ${t}` } : {};
 }
 
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export type ApiResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string; status?: number };
 
 /** Loose shape of every JSON envelope — narrowed per endpoint below. */
 interface ApiBody {
@@ -114,6 +116,7 @@ async function request<T>(
     if (!r.ok)
       return {
         ok: false,
+        status: r.status,
         error: typeof j.error === 'string' ? j.error : `HTTP ${r.status}`,
       };
     return { ok: true, data: j as T };
@@ -149,9 +152,19 @@ export async function signIn(
   return { ok: true, data: { token: token || 'cookie' } };
 }
 
-export function signOut() {
+export function clearCredentials() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_KEY);
+}
+
+/** Revoke the server session before discarding retry credentials. */
+export async function signOut(): Promise<ApiResult<{ ok: true }>> {
+  const result = await auth<{ ok: true }>('/v1/auth/sign-out', {
+    method: 'POST',
+    body: JSON.stringify({ refreshToken: getRefreshToken() }),
+  });
+  if (result.ok) clearCredentials();
+  return result;
 }
 
 export async function currentUser(): Promise<ApiResult<{ user: ApiUser }>> {
@@ -180,6 +193,7 @@ export async function forgotPassword(
 /* ── Projects ── */
 
 export interface Project {
+  userCount?: number;
   id: string;
   name: string;
   slug: string;
@@ -192,6 +206,12 @@ export async function listProjects(): Promise<
   ApiResult<{ projects: Project[] }>
 > {
   return auth('/v1/projects');
+}
+
+export function getProject(
+  id: string
+): Promise<ApiResult<{ project: Project }>> {
+  return auth(`/v1/projects/${encodeURIComponent(id)}`);
 }
 
 export async function createProject(input: {

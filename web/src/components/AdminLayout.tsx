@@ -1,7 +1,15 @@
-import { Blocks, BookOpen, FolderKanban, KeyRound, LogOut } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Blocks,
+  BookOpen,
+  FolderKanban,
+  KeyRound,
+  LogOut,
+  Menu,
+} from 'lucide-react';
 import { type ComponentType, type FormEvent, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { AUTH_URL, changePassword } from '../lib/api';
+import { changePassword } from '../lib/api';
 import { useAuth } from '../store/auth';
 import { Logo } from './marketing';
 import { Alert, Button, Dialog, Input, Label } from './ui';
@@ -11,22 +19,25 @@ function SideLink({
   end,
   icon: Icon,
   label,
+  onNavigate,
 }: {
   to: string;
   end?: boolean;
   icon: ComponentType<{ className?: string }>;
   label: string;
+  onNavigate?: () => void;
 }) {
   return (
     <NavLink
       to={to}
+      onClick={onNavigate}
       end={end}
       className="nav-item"
       style={({ isActive }) =>
         isActive
           ? {
-              background: 'rgba(9,9,11,0.06)',
-              color: '#09090b',
+              background: '#e6eee8',
+              color: '#20583e',
               fontWeight: 600,
             }
           : undefined
@@ -40,6 +51,7 @@ function SideLink({
 export function AdminLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -48,8 +60,18 @@ export function AdminLayout() {
   const [passwordSuccess, setPasswordSuccess] = useState(false);
   const [passwordBusy, setPasswordBusy] = useState(false);
 
-  const out = () => {
-    logout();
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const out = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutError(null);
+    const result = await logout();
+    setLoggingOut(false);
+    if (!result.ok) {
+      setLogoutError(result.error || 'Sign-out failed. Please retry.');
+      return;
+    }
     navigate('/login', { replace: true });
   };
 
@@ -92,117 +114,134 @@ export function AdminLayout() {
     setPasswordSuccess(true);
   };
 
-  return (
-    <div className="min-h-screen bg-[#fafafa] lg:flex">
-      {/* Sidebar */}
-      <aside className="hidden lg:flex w-[248px] shrink-0 flex-col bg-white border-r border-black/[0.08] min-h-screen sticky top-0 h-screen">
-        <div className="flex items-center gap-2.5 px-5 pt-5 pb-4">
-          <Logo size={32} />
-          <div className="min-w-0">
-            <div className="text-[13.5px] font-semibold leading-none">
-              SlyxUp Admin
-            </div>
-            <div className="font-mono text-[10px] text-[#a1a1aa] mt-1 truncate max-w-[150px]">
-              {AUTH_URL.replace('https://', '')}
-            </div>
-          </div>
-          <span className="ml-auto flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-[10px] font-semibold text-emerald-700 shrink-0">
-            <span className="size-1.5 rounded-full bg-emerald-500 pulse-dot" />{' '}
-            LIVE
-          </span>
-        </div>
-        <nav className="px-3 space-y-0.5">
-          <div className="px-3 pb-1.5 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-            Manage
-          </div>
-          <SideLink to="/admin" end icon={FolderKanban} label="Projects" />
-          <div className="px-3 pb-1.5 pt-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#a1a1aa]">
-            Resources
-          </div>
-          <SideLink to="/docs" icon={BookOpen} label="Docs" />
-          <SideLink to="/ui" icon={Blocks} label="UI Kit" />
-        </nav>
-        <div className="mt-auto p-3.5">
-          <div className="rounded-xl border border-black/[0.08] bg-[#fafafa] p-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-black text-[12px] font-bold text-white">
-                {(user?.name || user?.email || '?')[0]?.toUpperCase()}
-              </div>
-              <div className="min-w-0">
-                <div className="text-[12px] font-semibold truncate">
-                  {user?.name || user?.email}
-                </div>
-                <div className="font-mono text-[10.5px] text-[#a1a1aa] truncate">
-                  {user?.email}
-                </div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={openPasswordDialog}
-              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-black/[0.08] bg-white py-2 text-[12px] font-medium text-[#71717a] hover:text-black hover:bg-black/[0.03] cursor-pointer"
-            >
-              <KeyRound className="size-3.5" /> Change password
-            </button>
-            <button
-              type="button"
-              onClick={out}
-              className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-black/[0.08] bg-white py-2 text-[12px] font-medium text-[#71717a] hover:text-black hover:bg-black/[0.03] cursor-pointer"
-            >
-              <LogOut className="size-3.5" /> Sign out
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      {/* Mobile topbar */}
-      <div className="lg:hidden sticky top-0 z-30 border-b border-black/[0.08] bg-white/90 backdrop-blur px-4 py-3 flex items-center gap-2">
-        <Logo size={32} />
-        <span className="text-[14px] font-semibold">SlyxUp Admin</span>
-        <div className="ml-auto flex items-center gap-0.5">
-          <NavLink
-            to="/admin"
-            className="rounded-md px-2.5 py-1.5 text-[12.5px] font-medium text-[#71717a]"
-          >
-            Projects
-          </NavLink>
-          <NavLink
-            to="/docs"
-            className="rounded-md px-2.5 py-1.5 text-[12.5px] font-medium text-[#71717a]"
-          >
-            Docs
-          </NavLink>
-          <NavLink
-            to="/ui"
-            className="rounded-md px-2.5 py-1.5 text-[12.5px] font-medium text-[#71717a]"
-          >
-            UI Kit
-          </NavLink>
-          <button
-            type="button"
-            onClick={openPasswordDialog}
-            className="rounded-md p-2 text-[#71717a]"
-            aria-label="Change password"
-          >
-            <KeyRound className="size-4" />
-          </button>
-          <button
-            type="button"
-            onClick={out}
-            className="rounded-md p-2 text-[#71717a]"
-            aria-label="Sign out"
-          >
-            <LogOut className="size-4" />
-          </button>
+  const navigation = (
+    <>
+      <p className="px-3 pt-5 pb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-[#75857b]">
+        Workspace
+      </p>
+      <SideLink
+        onNavigate={() => setMenuOpen(false)}
+        to="/admin"
+        end
+        icon={FolderKanban}
+        label="Projects"
+      />
+      <p className="px-3 pt-7 pb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-[#75857b]">
+        Build with SlyxUp
+      </p>
+      <SideLink
+        onNavigate={() => setMenuOpen(false)}
+        to="/docs"
+        icon={BookOpen}
+        label="Documentation"
+      />
+      <SideLink
+        onNavigate={() => setMenuOpen(false)}
+        to="/ui"
+        end
+        icon={Blocks}
+        label="Components"
+      />
+      <SideLink
+        onNavigate={() => setMenuOpen(false)}
+        to="/ui/designs"
+        icon={ArrowUpRight}
+        label="Auth design studio"
+      />
+    </>
+  );
+  const account = (
+    <div className="rounded-xl border border-[#dce5df] bg-white p-3">
+      <div className="flex items-center gap-3 min-w-0 mb-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#214e3c] text-sm font-semibold text-white">
+          {(user?.name || user?.email || '?')[0]?.toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium">
+            {user?.name || 'Your account'}
+          </p>
+          <p className="truncate text-xs text-[#65766d]">{user?.email}</p>
         </div>
       </div>
-
-      {/* Content */}
-      <main className="flex-1 min-w-0">
-        <div className="mx-auto max-w-[1120px] px-4 sm:px-8 py-6 sm:py-8">
-          <Outlet />
+      <button
+        type="button"
+        onClick={() => {
+          setMenuOpen(false);
+          openPasswordDialog();
+        }}
+        className="flex w-full items-center gap-2 rounded-lg px-2 py-3 text-xs text-[#52685c] hover:bg-[#f1f5f2]"
+      >
+        <KeyRound className="size-4" />
+        Change password
+      </button>
+      <button
+        type="button"
+        disabled={loggingOut}
+        onClick={() => void out()}
+        className="flex w-full items-center gap-2 rounded-lg px-2 py-3 text-xs text-[#52685c] hover:bg-[#f1f5f2]"
+      >
+        <LogOut className="size-4" />
+        {loggingOut ? 'Signing out…' : 'Sign out'}
+      </button>
+      {logoutError && (
+        <p role="alert" className="mt-2 text-xs text-red-700">
+          {logoutError}
+        </p>
+      )}
+    </div>
+  );
+  return (
+    <div className="min-h-screen bg-[#f6f8f5] text-[#182d26] lg:flex">
+      <aside className="hidden lg:flex w-[252px] shrink-0 flex-col border-r border-[#dce5df] bg-[#f0f4ef] sticky top-0 h-screen">
+        <div className="flex items-center gap-3 px-6 py-7">
+          <Logo size={34} />
+          <div>
+            <p className="text-base font-semibold tracking-tight">SlyxUp</p>
+            <p className="text-[11px] text-[#65766d]">Developer workspace</p>
+          </div>
         </div>
-      </main>
+        <nav aria-label="Workspace navigation" className="px-3">
+          {navigation}
+        </nav>
+        <div className="mt-auto p-4">{account}</div>
+      </aside>
+      <div className="flex-1 min-w-0">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#dce5df] bg-[#f6f8f5]/95 px-5 sm:px-8 backdrop-blur">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              aria-label="Open navigation"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(true)}
+              className="lg:hidden rounded-lg border border-[#dce5df] bg-white p-3"
+            >
+              <Menu className="size-4" />
+            </button>
+            <span className="text-xs text-[#65766d]">
+              Workspace <span className="px-2 text-[#a2afa6]">/</span>{' '}
+              <span className="font-medium text-[#182d26]">Console</span>
+            </span>
+          </div>
+          <NavLink
+            to="/docs/quickstart"
+            className="flex items-center gap-2 text-xs font-medium text-[#52685c]"
+          >
+            Integration guide
+            <ArrowUpRight className="size-3.5" />
+          </NavLink>
+        </header>
+        <main className="mx-auto max-w-[1280px] px-5 sm:px-8 py-8 sm:py-10">
+          <Outlet />
+        </main>
+      </div>
+      <Dialog
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title="Your workspace"
+      >
+        <nav aria-label="Mobile workspace navigation">{navigation}</nav>
+        <div className="mt-6">{account}</div>
+      </Dialog>
       <Dialog
         open={passwordOpen}
         onClose={closePasswordDialog}

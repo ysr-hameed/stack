@@ -9,7 +9,7 @@
 | UI SDK | `packages/ui/`: React 18/19 components, hooks, self-contained stylesheet and theme tokens |
 | Tooling | pnpm 10.34.5 (Corepack), Turborepo, TypeScript, Biome, Vitest, Wrangler 4 |
 
-Use `package.json` and `pnpm-lock.yaml` for exact versions. Backend dependency upgrades include Drizzle 0.45.2, current Hono patches and Wrangler 4.130.0.
+Use `package.json` and `pnpm-lock.yaml` for exact versions. Backend dependency upgrades include Drizzle 0.45.2, patched Hono 4.x, Better Auth 1.7.30 and Wrangler 4.130.0.
 
 ## Authentication behavior
 

@@ -1,4 +1,4 @@
-name: "2. Deploy — Cloudflare (Workers + Pages)"
+name: "2. Deploy — Cloudflare Workers"
 
 on:
   workflow_run:
@@ -7,13 +7,27 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
 jobs:
   verify:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    if: github.repository == 'ysr-hameed/stack' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
+      - name: Reject stale deployment revisions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          current=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          test "$DEPLOY_SHA" = "$current" || { echo "Main has moved; deploy its latest verified revision."; exit 1; }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: pnpm }
@@ -34,13 +48,12 @@ jobs:
       - run: pnpm --filter auth db:migrate:remote && pnpm --filter auth run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.AUTH_ACCOUNT_ID }}
 
   deploy-stack:
     needs: [verify, deploy-auth, deploy-billing]
     runs-on: ubuntu-latest
-    # Stack is dynamic (dashboard) — deploy via opennext Workers (not Pages static export)
-    # Project: stack-slyxup-online → https://stack-slyxup-online.pages.dev + custom domain stack.slyxup.com
+    # Vite assets + docs/verification proxy Worker at stack.slyxup.com.
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
@@ -52,7 +65,7 @@ jobs:
       - run: pnpm --filter web run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.WEB_ACCOUNT_ID }}
 
   deploy-billing:
     needs: verify
@@ -68,29 +81,4 @@ jobs:
       - run: pnpm --filter billing db:migrate:remote && pnpm --filter billing run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-  # Week 7: staging deploys first on manual dispatch, so production pushes
-  # are pre-verified. Fill STAGING_* secrets + wrangler.staging.jsonc IDs first.
-  deploy-staging:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter auth exec wrangler d1 migrations apply slyxup_auth_staging --remote --config wrangler.staging.jsonc
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      - run: pnpm --filter auth exec wrangler deploy --config wrangler.staging.jsonc
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      - run: pnpm --filter billing exec wrangler deploy --config wrangler.staging.jsonc
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      - run: curl -f https://auth-staging.slyxup.com/v1/health && curl -f https://billing-staging.slyxup.com/v1/health
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.BILLING_ACCOUNT_ID }}

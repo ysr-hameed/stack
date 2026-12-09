@@ -2,8 +2,8 @@
   "name": "@slyxup/stack-monorepo",
   "private": true,
   "version": "0.1.0",
-  "description": "SlyxUp Stack \u2014 Cloudflare Workers + D1 (github.com/slyxup/stack) \u2014 domain-based: slyxup.com/stack/*",
-  "repository": "github:slyxup/stack",
+  "description": "SlyxUp Stack \u2014 Cloudflare Workers + D1 (github.com/ysr-hameed/stack) \u2014 domain-based: slyxup.com/stack/*",
+  "repository": "github:ysr-hameed/stack",
   "packageManager": "pnpm@10.34.5",
   "engines": {
     "node": ">=22",
@@ -59,12 +59,12 @@
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16",
-    "happy-dom": "^20.11.6",
+    "happy-dom": "^21.0.4",
     "husky": "^9.0.0",
     "lint-staged": "^15.0.0",
     "turbo": "^2.0.0",
     "typescript": "^5.5.0",
-    "vitest": "^4.1.11",
+    "vitest": "^4.1.12",
     "wrangler": "^4.130.0"
   }
 }

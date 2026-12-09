@@ -28,9 +28,9 @@ async function resolveProjectFromKey(
     const row = authDb
       ? await authDb
           .prepare(
-            'SELECT project_id FROM api_keys WHERE hashed_key = ? AND type = ? LIMIT 1'
+            'SELECT k.project_id FROM api_keys k JOIN projects p ON p.id = k.project_id WHERE k.hashed_key = ? AND k.type = ? AND (k.expires_at IS NULL OR k.expires_at > ?) AND k.environment = p.environment LIMIT 1'
           )
-          .bind(hashedKey, 'publishable')
+          .bind(hashedKey, 'publishable', Math.floor(Date.now() / 1000))
           .first<{ project_id: string }>()
       : null;
     if (row?.project_id) return row.project_id;
@@ -120,7 +120,8 @@ app.get('/', async (c) => {
       })),
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Paddle price is not configured';
+    const message =
+      error instanceof Error ? error.message : 'Paddle price is not configured';
     return c.json(
       { ok: false, code: 'PADDLE_PRICE_NOT_CONFIGURED', error: message },
       503

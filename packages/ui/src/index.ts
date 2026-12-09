@@ -1,3 +1,19 @@
+export {
+  SettingsSection,
+  SettingsRow,
+  type SettingsSectionProps,
+  type SettingsRowProps,
+} from './components/SettingsSection';
+export {
+  AuthPage,
+  type AuthPageProps,
+  type AuthPageDesign,
+} from './components/AuthPage';
+export {
+  Appearance,
+  type AppearanceProps,
+  type DesignVariant,
+} from './components/Appearance';
 export { injectStyles, CSS } from './styles';
 export {
   applyTheme,
@@ -66,7 +82,10 @@ export {
 } from './components/PasswordStrength';
 export { CopyField, type CopyFieldProps } from './components/CopyField';
 export { EmptyState, type EmptyStateProps } from './components/EmptyState';
-export { ErrorDisplay, type ErrorDisplayProps } from './components/ErrorDisplay';
+export {
+  ErrorDisplay,
+  type ErrorDisplayProps,
+} from './components/ErrorDisplay';
 export { SignUp, type SignUpProps } from './components/SignUp/SignUp';
 export {
   UserButton,

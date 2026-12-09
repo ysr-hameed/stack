@@ -115,6 +115,28 @@ export const FONTS: Record<string, FontDef> = {
     body: 'inherit',
     display: 'inherit',
   },
+  editorial: {
+    label: 'Editorial · system serif',
+    body: SYSTEM_STACK,
+    display: 'Georgia, Cambria, serif',
+  },
+  mono: {
+    label: 'Developer · system mono',
+    body: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+    display: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+  },
+  manrope: {
+    label: 'Manrope',
+    body: "'Manrope', sans-serif",
+    display: "'Manrope', sans-serif",
+    href: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap',
+  },
+  jakarta: {
+    label: 'Plus Jakarta Sans',
+    body: "'Plus Jakarta Sans', sans-serif",
+    display: "'Plus Jakarta Sans', sans-serif",
+    href: 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap',
+  },
   system: { label: 'System', body: SYSTEM_STACK, display: SYSTEM_STACK },
   dm: {
     label: 'DM Sans + Space Grotesk',
@@ -293,7 +315,12 @@ export function applyTheme(theme: SlyxUpTheme, root?: HTMLElement): () => void {
  * ```
  */
 export const THEME_PRESETS: Record<string, SlyxUpTheme> = {
-  default: { mode: 'auto', accent: 'violet', primary: 'ink', density: 'comfortable' },
+  default: {
+    mode: 'auto',
+    accent: 'violet',
+    primary: 'ink',
+    density: 'comfortable',
+  },
   /** Clerk-style: indigo accent, Inter, gradient primaries. */
   clerk: {
     mode: 'auto',

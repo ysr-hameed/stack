@@ -20,13 +20,11 @@ import {
   type Project,
   createProject,
   deleteProject,
-  listProjectUsers,
   listProjects,
 } from '../lib/api';
 
 export default function Projects() {
   const [projects, setProjects] = useState<Project[] | null>(null);
-  const [counts, setCounts] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [showNew, setShowNew] = useState(false);
@@ -45,16 +43,6 @@ export default function Projects() {
       return;
     }
     setProjects(r.data.projects);
-    // Live user counts (cheap: limit=1, we only read `total`).
-    const results = await Promise.all(
-      r.data.projects.map((p) =>
-        listProjectUsers(p.id, { limit: 1 }).then((u) => ({
-          id: p.id,
-          total: u.ok ? u.data.total : 0,
-        }))
-      )
-    );
-    setCounts(Object.fromEntries(results.map((c) => [c.id, c.total])));
   }, []);
 
   useEffect(() => {
@@ -107,57 +95,51 @@ export default function Projects() {
 
   return (
     <div className="min-w-0">
-      {/* Hero */}
-      <div className="relative overflow-hidden rounded-3xl bg-[#0b0b10] text-white p-5 sm:p-7 mb-5 min-w-0">
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              'radial-gradient(560px 240px at 12% 0%, rgba(255,255,255,0.1), transparent 65%), radial-gradient(480px 240px at 92% 100%, rgba(255,255,255,0.05), transparent 60%)',
-          }}
-        />
-        <div className="relative flex flex-col gap-4 min-w-0">
-          <div className="min-w-0">
-            <h1 className="font-display text-[22px] sm:text-[26px] font-extrabold tracking-tight">
-              Projects
-            </h1>
-            <p className="mt-1 max-w-[560px] text-[13px] leading-relaxed text-white/60">
-              Every project is isolated: its own users, API keys, domains and
-              billing plans.{' '}
-              <span className="font-mono text-[11.5px] text-white/80">
-                {projects === null ? '…' : `${projects.length} total`}
-              </span>
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <div className="relative min-w-0 flex-1 sm:flex-none">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-white/40" />
-              <input
-                placeholder="Search projects"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                className="h-9 w-full sm:w-[220px] rounded-full border border-white/15 bg-white/[0.07] pl-9 pr-4 text-[13px] text-white placeholder:text-white/35 focus:border-black focus:outline-none"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => void load()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-3.5 text-[12.5px] font-semibold text-white/80 hover:bg-white/[0.12] cursor-pointer"
-            >
-              <RefreshCw className="size-3.5" /> Refresh
-            </button>
-            <Button
-              size="sm"
-              className="btn-glow border-0! bg-black! hover:bg-[#27272a]!"
-              onClick={() => {
-                setShowNew(true);
-                setMutError(null);
-              }}
-            >
-              <Plus className="size-3.5" /> New project
-            </Button>
-          </div>
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[.18em] text-[#65766d]">
+            Your workspace
+          </p>
+          <h1 className="text-3xl sm:text-4xl font-medium tracking-[-1.5px]">
+            Projects
+            <span className="ml-3 text-lg text-[#8b9c90]">
+              {projects?.length ?? '…'}
+            </span>
+          </h1>
+          <p className="mt-3 text-sm text-[#65766d]">
+            A home for every product you’re building.
+          </p>
         </div>
+        <Button
+          className="bg-[#20583e]! hover:bg-[#17452f]! rounded-xl! h-11! px-5!"
+          onClick={() => {
+            setShowNew(true);
+            setMutError(null);
+          }}
+        >
+          <Plus className="size-4" />
+          Create project
+        </Button>
+      </div>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y border-[#dce5df] py-4">
+        <div className="relative w-full sm:w-72">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#75857b]" />
+          <input
+            aria-label="Search projects"
+            placeholder="Find a project…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className="h-11 w-full rounded-xl border border-[#dce5df] bg-white pl-10 pr-4 text-base sm:text-sm outline-none focus:ring-2 focus:ring-[#20583e]/30"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="flex items-center gap-2 rounded-lg px-3 py-3 text-xs font-medium text-[#52685c] hover:bg-[#e6eee8]"
+        >
+          <RefreshCw className="size-3.5" />
+          Refresh projects
+        </button>
       </div>
 
       {error && (
@@ -190,23 +172,17 @@ export default function Projects() {
         />
       ) : (
         <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filtered.map((p, i) => (
+          {filtered.map((p) => (
             <Card
               key={p.id}
-              className="card-hover flex flex-col overflow-hidden"
+              className="flex flex-col overflow-hidden rounded-2xl! border-[#dce5df]! shadow-none! transition-shadow hover:shadow-md!"
             >
-              <div
-                className="h-1.5"
-                style={{
-                  background: `linear-gradient(90deg, ${['#09090b,#52525b', '#27272a,#a1a1aa', '#09090b,#71717a', '#3f3f46,#d4d4d8', '#18181b,#52525b'][i % 5]})`,
-                }}
-              />
               <CardHeader>
                 <div className="flex items-start justify-between gap-2">
-                  <div className="size-9 rounded-xl bg-gradient-to-br from-[#1a1a22] to-[#0b0b10] text-white flex items-center justify-center text-[13px] font-extrabold ring-1 ring-black/10">
+                  <div className="size-9 rounded-xl bg-[#e6eee8] text-[#20583e] flex items-center justify-center text-[13px] font-extrabold ring-1 ring-black/10">
                     {p.name[0]?.toUpperCase()}
                   </div>
-                  <Badge tone="mono">{counts[p.id] ?? '…'} users</Badge>
+                  <Badge tone="mono">{p.userCount ?? '—'} users</Badge>
                 </div>
                 <CardTitle>{p.name}</CardTitle>
                 <CardDesc>

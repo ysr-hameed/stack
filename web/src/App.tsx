@@ -10,21 +10,23 @@ import {
 } from 'react-router-dom';
 import { AdminLayout } from './components/AdminLayout';
 import { Logo } from './components/marketing';
-import CheckoutSuccess from './pages/CheckoutSuccess';
-import CheckoutPage from './pages/CheckoutPage';
-import Landing from './pages/Landing';
+const CheckoutSuccess = lazy(() => import('./pages/CheckoutSuccess'));
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
 import About from './pages/About';
-import Login from './pages/Login';
-import ProjectDetail from './pages/ProjectDetail';
-import Projects from './pages/Projects';
-import UiKit from './pages/UiKit';
+import Landing from './pages/Landing';
+const Login = lazy(() => import('./pages/Login'));
+const ProjectDetail = lazy(() => import('./pages/ProjectDetail'));
+const Projects = lazy(() => import('./pages/Projects'));
+const UiKit = lazy(() => import('./pages/UiKit'));
 import { useAuth } from './store/auth';
+
+const AuthDesigns = lazy(() => import('./pages/AuthDesigns'));
 
 const Docs = lazy(() => import('./pages/Docs'));
 const DocPage = lazy(() => import('./pages/DocPage'));
 
 function RequireAuth() {
-  const { user, ready, hydrate } = useAuth();
+  const { user, ready, error, hydrate } = useAuth();
 
   useEffect(() => {
     if (!ready) void hydrate();
@@ -37,6 +39,23 @@ function RequireAuth() {
       </div>
     );
   }
+  if (error)
+    return (
+      <main className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <h1 className="text-xl font-semibold">Unable to verify your session</h1>
+        <p role="alert" className="max-w-md text-sm text-[#65766d]">
+          {error}
+        </p>
+        <button
+          type="button"
+          className="rounded-lg bg-[#20583e] px-5 py-3 text-white"
+          onClick={() => void hydrate()}
+        >
+          Retry connection
+        </button>
+        <Link to="/login">Back to sign in</Link>
+      </main>
+    );
   if (!user) return <Navigate to="/login" replace />;
   return <Outlet />;
 }
@@ -85,6 +104,7 @@ export default function App() {
           <Route path="/docs" element={<DocsStandalone />} />
           <Route path="/docs/:slug" element={<DocStandalone />} />
           <Route path="/ui" element={<UiKit />} />
+          <Route path="/ui/designs" element={<AuthDesigns />} />
           <Route element={<RequireAuth />}>
             <Route element={<AdminLayout />}>
               <Route path="/admin" element={<Projects />} />

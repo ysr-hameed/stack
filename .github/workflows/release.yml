@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   release:
-    if: github.repository == 'slyxup/stack' && github.ref == 'refs/heads/main'
+    if: github.repository == 'ysr-hameed/stack' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -2,11 +2,11 @@
   "name": "web",
   "private": true,
   "version": "1.0.4",
-  "description": "SlyxUp Admin — control panel + docs for the SlyxUp Stack (React 19 + Vite + Tailwind v4)",
+  "description": "SlyxUp Admin \u2014 control panel + docs for the SlyxUp Stack (React 19 + Vite + Tailwind v4)",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/render-docs.mjs",
     "preview": "vite preview --port 4173",
     "lint": "oxlint",
     "typecheck": "tsc -b --noEmit",
@@ -14,12 +14,13 @@
     "cf:typegen": "wrangler types"
   },
   "dependencies": {
+    "@slyxup/core": "workspace:*",
     "@slyxup/ui": "workspace:*",
     "clsx": "^2.1.1",
     "lucide-react": "^1.39.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router-dom": "^7.18.3",
+    "react-router-dom": "^7.18.7",
     "shiki": "^4.4.3",
     "tailwind-merge": "^3.6.0",
     "zustand": "^5.0.15"
@@ -33,6 +34,6 @@
     "oxlint": "^1.79.0",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",
-    "vite": "^8.2.2"
+    "vite": "^8.4.2"
   }
 }

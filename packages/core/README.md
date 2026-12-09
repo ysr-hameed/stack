@@ -154,7 +154,7 @@ sending (mirrors server Zod schemas; server stays authoritative).
 
 ## Framework wrappers
 
-Full auth/billing setup, SPA versus server-cookie recipes and upgrade notes: [INTEGRATION_GUIDE.md](../../INTEGRATION_GUIDE.md). This is the 3.0.0 release candidate; confirm npm publication before upgrading external consumers.
+Full auth/billing setup, SPA versus server-cookie recipes and upgrade notes: [INTEGRATION_GUIDE.md](../../INTEGRATION_GUIDE.md). This is the 3.3.0 release candidate; confirm npm publication before upgrading external consumers.
 
 `@slyxup/core` also exports Web API server-session helpers: `slyxupMiddleware`, `getServerSession`, `createSessionCookie`, and `clearSessionCookie`. They accept a standard `Request` and return a `Response`; protected routes validate the session with `apiUrl`. Public routes match exact pathnames, with explicit `/docs/*` wildcards. Invalid sessions redirect; auth outages return 503. A cookie's presence alone never grants access. Use `getServerSession(request, { apiUrl, publishableKey })` inside protected route handlers as well. These helpers require your application to set its own HttpOnly cookie after server-side sign-in; a direct browser sign-in to a different auth origin cannot set your application's cookie.
 
@@ -162,4 +162,39 @@ Full auth/billing setup, SPA versus server-cookie recipes and upgrade notes: [IN
 
 ## License
 
-MIT © [SlyxUp](https://github.com/slyxup/stack)
+MIT © [SlyxUp](https://github.com/ysr-hameed/stack)
+
+## Concurrent session reads
+
+Concurrent `client.sessions.get()` and concurrent `client.users.me()` calls each share their pending request within that client and access token. Responses are not cached after completion. Create a client per incoming server request; never share user credentials between requests. A later read always checks the server again.
+
+
+`client.auth.signOut()` sends the current refresh token as well as the access
+credential, allowing the server to revoke the session even after the access token
+expires. Local credentials are cleared after a successful server response. A
+network failure is surfaced to the caller so sign-out can be retried.
+
+
+### Request efficiency and project modes
+
+Session responses may include `profile`, a safe complete user profile. Updated
+React providers use it without a separate `/v1/user` request; older services remain
+compatible through a fallback. Reads omit an unnecessary JSON content-type header.
+Only an explicit `CSRF_TOKEN_INVALID` response triggers CSRF recovery; permission
+and two-factor challenges do not cause speculative requests.
+
+Test/live switching preserves existing key values and updates their mode atomically
+with the project. Revocation remains explicit. A switch does not isolate or erase
+users: use separate projects for isolated staging and production data. Switching
+to live changes payment behavior; verify production Paddle mappings first.
+
+
+`BillingClient` shares identical in-flight GETs within one client and token. Results
+are not cached after settlement; switching users cannot reuse another user's
+pending result. Mutations are never deduplicated or automatically replayed.
+
+
+Server clients retain multiple response cookies (including session and CSRF cookies)
+without replacing the session when a later response only updates CSRF. Expired
+cookies are removed. Keep each client request-scoped; this jar is not shared global
+storage and must not be reused across users.

@@ -1,10 +1,12 @@
 import {
   ACCENTS,
   type AccentName,
+  Appearance,
   type AuthLayout,
   BillingPortal,
   CopyField,
   type Density,
+  type DesignVariant,
   EmailVerification,
   EmptyState,
   FONTS,
@@ -28,11 +30,11 @@ import { Component, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CodeBlock } from '../components/CodeBlock';
 import { Seo } from '../components/Seo';
-import { Input } from '../components/ui';
 import { Logo } from '../components/marketing';
+import { Input } from '../components/ui';
 import { AUTH_URL } from '../lib/api';
 
-const UI_VERSION = '3.0.1';
+const UI_VERSION = '3.3.0';
 
 const DEMO_PLANS = [
   {
@@ -182,7 +184,7 @@ const GROUPS: Array<{ label: string; items: Item[] }> = [
         id: 'signin',
         name: 'SignIn',
         desc: 'Email/password + optional OAuth + 2FA challenge. Submitting here talks to the real API, so a random email shows a genuine error state.',
-         code: 'import { SignIn } from "@slyxup/ui"\n\n<SignIn layout="split" social username\n  onSuccess={() => window.location.assign("/account")} />',
+        code: 'import { SignIn } from "@slyxup/ui"\n\n<SignIn layout="split" social username\n  onSuccess={() => window.location.assign("/account")} />',
         props: [
           ['social', 'boolean', 'true'],
           ['layout', 'centered | split | minimal', 'centered'],
@@ -197,7 +199,7 @@ const GROUPS: Array<{ label: string; items: Item[] }> = [
         id: 'signup',
         name: 'SignUp',
         desc: 'Registration with verification states. The username field is real — passed to signUp when filled.',
-         code: 'import { SignUp } from "@slyxup/ui"\n\n<SignUp layout="split" username\n  onSuccess={() => window.location.assign("/verify")} />',
+        code: 'import { SignUp } from "@slyxup/ui"\n\n<SignUp layout="split" username\n  onSuccess={() => window.location.assign("/verify")} />',
         props: [
           ['social', 'boolean', 'true'],
           ['layout', 'centered | split | minimal', 'centered'],
@@ -216,7 +218,7 @@ const GROUPS: Array<{ label: string; items: Item[] }> = [
         id: 'forgot',
         name: 'ForgotPassword',
         desc: 'Reset-email request with cooldown handling.',
-         code: 'import { ForgotPassword } from "@slyxup/ui"\n\n<ForgotPassword onBackToSignIn={() => window.location.assign("/sign-in")} />',
+        code: 'import { ForgotPassword } from "@slyxup/ui"\n\n<ForgotPassword onBackToSignIn={() => window.location.assign("/sign-in")} />',
         props: [
           ['apiUrl?', 'string', 'provider url'],
           ['onSuccess?', '() => void', '—'],
@@ -305,10 +307,7 @@ const GROUPS: Array<{ label: string; items: Item[] }> = [
         ],
         demo: (
           <div className="mx-auto max-w-[360px]">
-            <CopyField
-              label="Secret key"
-              value="sk_9f2c7d4a1b5e8f0a3c6d"
-            />
+            <CopyField label="Secret key" value="sk_9f2c7d4a1b5e8f0a3c6d" />
           </div>
         ),
       },
@@ -346,7 +345,7 @@ const GROUPS: Array<{ label: string; items: Item[] }> = [
         id: 'pricing',
         name: 'PricingTable',
         desc: 'Plans grid with popular badge. Same shape as GET /v1/billing/plans.',
-         code: 'import { PricingTable } from "@slyxup/ui"\n\nconst plans = await billing.listPlans(projectId)\n<PricingTable plans={plans} onSelect={(p) => checkout(p.id)} />',
+        code: 'import { PricingTable } from "@slyxup/ui"\n\nconst plans = await billing.listPlans(projectId)\n<PricingTable plans={plans} onSelect={(p) => checkout(p.id)} />',
         props: [
           ['plans*', 'Plan[]', '—'],
           ['onSelect?', '(plan) => void', '—'],
@@ -359,7 +358,7 @@ const GROUPS: Array<{ label: string; items: Item[] }> = [
         id: 'portal',
         name: 'BillingPortal',
         desc: 'Current plan + invoices + cancel. Pure props — no session needed.',
-         code: 'import { BillingPortal } from "@slyxup/ui"\n\nconst subscription = await billing.getSubscription(projectId)\nconst invoices = await billing.listInvoices()\n<BillingPortal subscription={subscription} invoices={invoices} />',
+        code: 'import { BillingPortal } from "@slyxup/ui"\n\nconst subscription = await billing.getSubscription(projectId)\nconst invoices = await billing.listInvoices()\n<BillingPortal subscription={subscription} invoices={invoices} />',
         props: [
           ['subscription', 'Subscription | null', '—'],
           ['invoices', 'Invoice[]', '—'],
@@ -462,6 +461,7 @@ export default function UiKit() {
   const [primary, setPrimary] = useState<PrimaryStyle>('accent');
   const [density, setDensity] = useState<Density>('comfortable');
 
+  const [design, setDesign] = useState<DesignVariant>('studio');
   const [layout, setLayout] = useState<AuthLayout>('centered');
   const [social, setSocial] = useState(true);
   const [username, setUsername] = useState(true);
@@ -489,8 +489,8 @@ export default function UiKit() {
 
   const authCode = `import { SignIn, SignUp } from "@slyxup/ui"
 
-<SignIn layout="${layout}" social={${social}}} username={${username}}} />
-<SignUp layout="${layout}" social={${social}}} username={${username}}} />`;
+<SignIn layout="${layout}" social={${social}} username={${username}} />
+<SignUp layout="${layout}" social={${social}} username={${username}} />`;
 
   const themeCode = `import { applyTheme } from "@slyxup/ui"
 
@@ -527,7 +527,8 @@ applyTheme({
             v{UI_VERSION}
           </span>
           <span className="hidden md:inline-flex items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/[0.08] px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
-            <span className="size-1.5 rounded-full bg-emerald-400 pulse-dot" /> live previews
+            <span className="size-1.5 rounded-full bg-emerald-400 pulse-dot" />{' '}
+            live previews
           </span>
           <div className="ml-auto flex items-center gap-2 shrink-0">
             <Link
@@ -571,22 +572,32 @@ applyTheme({
           <div className="relative min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11.5px] font-bold uppercase tracking-[0.12em] text-white/70">
-                {GROUPS.reduce((n, g) => n + g.items.length, 0)} components · live
+                {GROUPS.reduce((n, g) => n + g.items.length, 0)} components ·
+                live
               </div>
-              <Link to="/docs/ui-kit" className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11.5px] font-semibold text-white/70 hover:text-white hover:border-white/30 transition-colors">
+              <Link
+                to="/docs/ui-kit"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11.5px] font-semibold text-white/70 hover:text-white hover:border-white/30 transition-colors"
+              >
                 <BookOpen className="size-3.5" /> UI kit guide
               </Link>
-              <a href="/llms.txt" className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11.5px] font-semibold text-white/70 hover:text-white hover:border-white/30 transition-colors">
+              <a
+                href="/llms.txt"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11.5px] font-semibold text-white/70 hover:text-white hover:border-white/30 transition-colors"
+              >
                 llms.txt
               </a>
             </div>
             <h1 className="font-display mt-4 text-[28px] sm:text-[44px] font-extrabold leading-[1.0] text-balance">
-              Every component, <span className="text-gradient">live and themed.</span>
+              Every component,{' '}
+              <span className="text-gradient">live and themed.</span>
             </h1>
             <p className="text-[14px] text-white/60 mt-3 leading-relaxed max-w-2xl">
               Pick a component on the left, see it on the right. Tune mode,
               accent, font, radius and density — then copy the{' '}
-              <span className="font-mono text-[12.5px] text-white/85">applyTheme()</span>{' '}
+              <span className="font-mono text-[12.5px] text-white/85">
+                applyTheme()
+              </span>{' '}
               snippet straight into your app.
             </p>
             <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
@@ -596,7 +607,9 @@ applyTheme({
                 ['7+', 'accents + custom'],
               ].map(([k, v]) => (
                 <div key={v} className="flex items-baseline gap-1.5">
-                  <span className="font-display text-[20px] font-bold">{k}</span>
+                  <span className="font-display text-[20px] font-bold">
+                    {k}
+                  </span>
                   <span className="text-[12px] text-white/45">{v}</span>
                 </div>
               ))}
@@ -609,12 +622,19 @@ applyTheme({
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h2 className="flex items-center gap-2 text-[15px] font-bold tracking-tight">
               Theme playground
-              <span className="rounded-full bg-black px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-white">live</span>
+              <span className="rounded-full bg-black px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-white">
+                live
+              </span>
             </h2>
             <span className="text-[12px] text-[#63666f]">
               Applies to the preview via{' '}
               <span className="font-mono">applyTheme()</span> · full API in{' '}
-              <Link to="/docs/ui-kit" className="font-semibold text-black underline underline-offset-2">the UI kit guide</Link>
+              <Link
+                to="/docs/ui-kit"
+                className="font-semibold text-black underline underline-offset-2"
+              >
+                the UI kit guide
+              </Link>
             </span>
           </div>
           <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-5">
@@ -773,6 +793,21 @@ applyTheme({
           </div>
         </section>
 
+        <div className="mx-auto max-w-6xl px-4 py-5 flex flex-wrap gap-3 items-center">
+          <span className="text-white/70 text-sm">Component design</span>
+          {(['studio', 'outline', 'soft'] as const).map((value) => (
+            <button
+              type="button"
+              key={value}
+              aria-pressed={design === value}
+              onClick={() => setDesign(value)}
+              className={`min-h-11 px-5 rounded-full border capitalize ${design === value ? 'bg-white text-black border-white' : 'border-white/25 text-white'}`}
+            >
+              {value}
+            </button>
+          ))}
+          <code className="text-white/70 text-xs">{`<Appearance design="${design}">…</Appearance>`}</code>
+        </div>
         {/* Sidebar + preview */}
         <div className="mt-4 flex flex-col lg:flex-row gap-4 items-start min-w-0">
           <aside className="w-full lg:w-[240px] shrink-0 lg:sticky lg:top-[68px] min-w-0">
@@ -803,7 +838,7 @@ applyTheme({
             </div>
           </aside>
 
-                    <SlyxUpProvider publishableKey="pk_preview" apiUrl={AUTH_URL}>
+          <SlyxUpProvider publishableKey="pk_preview" apiUrl={AUTH_URL}>
             <div ref={galleryRef} className="flex-1 min-w-0 w-full">
               <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 sm:p-7 min-w-0">
                 <div className="flex items-center gap-2.5 flex-wrap">
@@ -847,9 +882,21 @@ applyTheme({
                       <div
                         className={`mx-auto min-w-0 ${item.wide || ((item.id === 'signin' || item.id === 'signup') && layout === 'split') ? 'max-w-3xl' : 'max-w-[400px]'}`}
                       >
-                        <DemoBoundary label={item.name}>
-                          {renderDemo(item)}
-                        </DemoBoundary>
+                        <Appearance
+                          design={design}
+                          theme={{
+                            mode,
+                            accent: accent === 'custom' ? customColor : accent,
+                            font,
+                            radius,
+                            primary,
+                            density,
+                          }}
+                        >
+                          <DemoBoundary label={item.name}>
+                            {renderDemo(item)}
+                          </DemoBoundary>
+                        </Appearance>
                       </div>
                     </div>
                   </div>
@@ -890,11 +937,22 @@ applyTheme({
 
         <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-5 py-4">
           <p className="text-[12px] text-white/40">
-            {ALL_IDS.length} components · self-injecting styles · 360px-safe · motion-respecting
+            {ALL_IDS.length} components · self-injecting styles · 360px-safe ·
+            motion-respecting
           </p>
           <div className="flex gap-2 shrink-0">
-            <Link to="/docs/quickstart" className="rounded-full border border-white/15 px-4 py-2 text-[12px] font-semibold text-white/70 hover:text-white hover:border-white/30 transition-colors">Quickstart</Link>
-            <Link to="/docs/api-reference" className="rounded-full bg-white px-4 py-2 text-[12px] font-bold text-black hover:bg-white/85 transition-colors">API reference</Link>
+            <Link
+              to="/docs/quickstart"
+              className="rounded-full border border-white/15 px-4 py-2 text-[12px] font-semibold text-white/70 hover:text-white hover:border-white/30 transition-colors"
+            >
+              Quickstart
+            </Link>
+            <Link
+              to="/docs/api-reference"
+              className="rounded-full bg-white px-4 py-2 text-[12px] font-bold text-black hover:bg-white/85 transition-colors"
+            >
+              API reference
+            </Link>
           </div>
         </div>
       </div>

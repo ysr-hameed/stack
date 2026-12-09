@@ -29,13 +29,14 @@ export function useAuth() {
 
   const signUp = async (input: SignUpInput) => {
     const res = await client.auth.signUp(input);
-    await reload();
+    if (res.sessionToken) await reload();
     return res;
   };
 
   const signOut = async () => {
     const res = await client.auth.signOut();
-    await reload();
+    if (ctx.resetSession) ctx.resetSession();
+    else await reload();
     return res;
   };
 

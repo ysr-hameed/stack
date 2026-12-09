@@ -1,11 +1,13 @@
 'use client';
 
-import type { SlyxupClient, SlyxupUser } from '@slyxup/core';
+import type { BillingClient, SlyxupClient, SlyxupUser } from '@slyxup/core';
 import { createContext, useContext } from 'react';
 
 export interface AuthContextValue {
   client: SlyxupClient;
   billingApiUrl?: string;
+  billingClient?: BillingClient;
+  resetSession?: () => void;
   oauthChallenge?: string | null;
   authError?: string | null;
   clearOAuthChallenge?: () => void;

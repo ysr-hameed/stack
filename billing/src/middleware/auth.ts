@@ -77,7 +77,7 @@ export const requireUser = createMiddleware<Env>(async (c, next) => {
       ? await c.env.AUTH_DB.prepare(
           `SELECT s.user_id, u.email, u.blocked
        FROM sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.token = ? AND s.expires_at > ? AND u.email_verified = 1 LIMIT 1`
+       WHERE s.token = ? AND s.expires_at > ? AND u.email_verified = 1 AND u.deleted_at IS NULL LIMIT 1`
         )
           .bind(token, nowSec)
           .first<SessionRow>()
@@ -95,7 +95,9 @@ export const requireUser = createMiddleware<Env>(async (c, next) => {
 
   // Fallback: call auth service via HTTP (no duplication, works for local dev with different D1 instances)
   try {
-    const authUrl = getBillingConfig(c.env as unknown as Record<string, string | undefined>).authUrl;
+    const authUrl = getBillingConfig(
+      c.env as unknown as Record<string, string | undefined>
+    ).authUrl;
     const res = await fetch(`${authUrl}/v1/session`, {
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -132,7 +134,7 @@ export const requireAdmin = createMiddleware<Env>(async (c, next) => {
       const nowSec = Math.floor(Date.now() / 1000);
       const row = c.env.AUTH_DB
         ? await c.env.AUTH_DB.prepare(
-            'SELECT s.user_id FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ? AND u.blocked = 0 AND u.email_verified = 1 LIMIT 1'
+            'SELECT s.user_id FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ? AND u.blocked = 0 AND u.email_verified = 1 AND u.deleted_at IS NULL LIMIT 1'
           )
             .bind(token, nowSec)
             .first<{ user_id: string }>()
@@ -144,7 +146,9 @@ export const requireAdmin = createMiddleware<Env>(async (c, next) => {
       }
     } catch {}
     try {
-      const authUrl = getBillingConfig(c.env as unknown as Record<string, string | undefined>).authUrl;
+      const authUrl = getBillingConfig(
+        c.env as unknown as Record<string, string | undefined>
+      ).authUrl;
       const res = await fetch(`${authUrl}/v1/session`, {
         headers: { Authorization: `Bearer ${token}` },
       });

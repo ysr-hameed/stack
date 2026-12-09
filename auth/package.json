@@ -2,7 +2,7 @@
   "name": "auth",
   "private": true,
   "version": "0.1.1",
-  "description": "SlyxUp Auth Worker — Hono + D1 + KV — Cloudflare Workers",
+  "description": "SlyxUp Auth Worker \u2014 Hono + D1 + KV \u2014 Cloudflare Workers",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --local",
@@ -17,10 +17,10 @@
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.0",
-    "better-auth": "^1.7.2",
+    "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.2",
-    "hono": "^4.13.5",
-    "zod": "^4.4.3"
+    "hono": "^4.13.16",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260908.1",

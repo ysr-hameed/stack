@@ -7,6 +7,12 @@ import type { AuthLayout } from '../../theme';
 import { PasswordField } from '../PasswordField';
 
 export interface SignInProps {
+  title?: string;
+  subtitle?: string;
+  logo?: import('react').ReactNode;
+  footer?: import('react').ReactNode;
+  className?: string;
+  style?: import('react').CSSProperties;
   /** Show social buttons (default true) */
   social?: boolean;
   /** Called after successful sign in */
@@ -27,6 +33,12 @@ export interface SignInProps {
 
 /** Email/password + OAuth sign-in card. */
 export function SignIn({
+  title = 'Welcome back',
+  subtitle = 'Sign in to continue to your workspace.',
+  logo,
+  footer,
+  className = '',
+  style,
   social = true,
   onSuccess,
   onSignUpClick,
@@ -129,7 +141,8 @@ export function SignIn({
   return (
     <div
       ref={cardRef}
-      className={`slx-card${error ? ' slx-card-error' : ''}${layout === 'centered' ? '' : ` slx-layout-${layout}`}`}
+      style={style}
+      className={`${className} slx-auth-card slx-card${error ? ' slx-card-error' : ''}${layout === 'centered' ? '' : ` slx-layout-${layout}`}`}
     >
       {layout === 'split' && (
         <div className="slx-split-brand">
@@ -153,13 +166,9 @@ export function SignIn({
             <code>.env.local</code>
           </p>
         )}
-        <div className="slx-mark">
-          <KeyholeMark />
-        </div>
-        <h1 className="slx-title">Sign in</h1>
-        <p className="slx-subtitle">
-          Welcome back. Enter your details to continue.
-        </p>
+        <div className="slx-mark">{logo ?? <KeyholeMark />}</div>
+        <h1 className="slx-title">{title}</h1>
+        <p className="slx-subtitle">{subtitle}</p>
 
         {social && !challengeToken && (
           <>
@@ -327,6 +336,7 @@ export function SignIn({
             </button>
           </p>
         )}
+        {footer}
       </div>
     </div>
   );

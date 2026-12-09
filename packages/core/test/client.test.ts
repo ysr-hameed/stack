@@ -121,6 +121,35 @@ describe('SlyxupClient', () => {
     });
   });
 
+  it('includes the refresh credential when revoking a session', async () => {
+    const fn = mockFetch({ ok: true });
+    const client = new SlyxupClient({ apiUrl: 'http://localhost', token: 'expired-access', refreshToken: 'refresh-to-revoke' });
+    await client.auth.signOut();
+    const call = fn.mock.calls.find(([url]) => url.endsWith('/v1/auth/sign-out'));
+    expect(JSON.parse(call?.[1].body)).toEqual({ refreshToken: 'refresh-to-revoke' });
+    expect(client.getToken()).toBeUndefined();
+    expect(client.getRefreshToken()).toBeUndefined();
+  });
+
+  it('does not probe health for a permission-denied 403', async () => {
+    const fetcher = mockFetch({ error: 'Forbidden', code: 'PERMISSION_DENIED' }, { ok: false, status: 403 });
+    await expect(new SlyxupClient({ apiUrl: 'http://localhost' }).users.me()).rejects.toMatchObject({ status: 403 });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps session and CSRF cookies together in the server jar', async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, user: { id:'u', email:'a@b.com' }, session:{ id:'s', expiresAt:'2030' } }), { headers: { 'Set-Cookie': 'slyxup_session=server-session; Path=/; HttpOnly' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok:true, user:{ id:'u', email:'a@b.com' } }), { headers: { 'Set-Cookie':'slyxup_csrf=csrf-value; Path=/' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok:true, user:{ id:'u', email:'a@b.com' } })));
+    global.fetch = fetcher;
+    const client = new SlyxupClient({ apiUrl:'http://localhost' });
+    await client.sessions.get(); await client.users.me(); await client.users.me();
+    const cookie = new Headers(fetcher.mock.calls[2][1].headers).get('Cookie');
+    expect(cookie).toContain('slyxup_session=server-session');
+    expect(cookie).toContain('slyxup_csrf=csrf-value');
+  });
+
   describe('sessions.get', () => {
     it('should GET /v1/session', async () => {
       const data = { ok: true, user: { id: 'u1', email: 'a@b.com' }, session: { id: 's1', expiresAt: '2030' } };
@@ -298,4 +327,13 @@ describe('SlyxupClient', () => {
       expect(() => new SlyxupClient({ secretKey: 'sk_example' })).toThrow('Secret keys must only be used on the server');
     });
   });
+});
+
+it('shares pending session reads but revalidates after they settle', async () => {
+  const fn = mockFetch({ ok: true, user: { id: 'u1', email: 'a@b.com' }, session: { id: 's1', expiresAt: '2030-01-01' } });
+  const client = new SlyxupClient({ sessionToken: 'access' });
+  await Promise.all([client.sessions.get(), client.sessions.get(), client.sessions.get()]);
+  expect(fn).toHaveBeenCalledTimes(1);
+  await client.sessions.get();
+  expect(fn).toHaveBeenCalledTimes(2);
 });

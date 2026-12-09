@@ -1,4 +1,3 @@
-import { DEFAULT_AUTH_API_URL } from '@slyxup/core';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import {
   AlertIcon,
@@ -8,12 +7,14 @@ import {
   MailIcon,
   ShieldCheckIcon,
 } from '../../icons';
+import { useComponentClient } from '../../lib/use-component-client';
 import { injectStyles } from '../../styles';
 
 export interface EmailVerificationProps {
   /** Verification token (from email link ?token=...). If absent, shows resend form. */
   token?: string;
   apiUrl?: string;
+  publishableKey?: string;
   onSuccess?: () => void;
   /** Optional "Back to sign in" link under the card. */
   onBackToSignIn?: () => void;
@@ -21,25 +22,19 @@ export interface EmailVerificationProps {
 
 const RESEND_COOLDOWN_S = 30;
 
-function baseUrl(apiUrl?: string): string {
-  return (
-    apiUrl ??
-    process.env.NEXT_PUBLIC_SLYXUP_API_URL ??
-    DEFAULT_AUTH_API_URL
-  ).replace(/\/$/, '');
-}
-
 /** Verify an email with the emailed token, or request a new link. */
 export function EmailVerification({
   token,
   apiUrl,
+  publishableKey,
   onSuccess,
   onBackToSignIn,
 }: EmailVerificationProps) {
   injectStyles();
+  const client = useComponentClient(apiUrl, publishableKey);
   const [status, setStatus] = useState<
-    'verifying' | 'success' | 'error' | 'resend'
-  >(token ? 'verifying' : 'resend');
+    'ready' | 'verifying' | 'success' | 'error' | 'resend'
+  >(token ? 'ready' : 'resend');
   const [message, setMessage] = useState<string>('');
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -58,49 +53,35 @@ export function EmailVerification({
   }, [cooldown]);
 
   useEffect(() => {
-    if (!token) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`${baseUrl(apiUrl)}/v1/verification/verify`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token }),
-        });
-        if (cancelled) return;
-        if (res.ok) {
-          setStatus('success');
-          setTimeout(() => onSuccess?.(), 2200);
-        } else {
-          const data = await res
-            .json()
-            .catch(() => ({ error: 'Invalid or expired link' }));
-          setMessage(data.error ?? 'Invalid or expired link');
-          setStatus('error');
-        }
-      } catch {
-        if (!cancelled) {
-          setMessage('Network problem. Check your connection and try again.');
-          setStatus('error');
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [token, apiUrl, onSuccess]);
+    setStatus(token ? 'ready' : 'resend');
+    setMessage('');
+  }, [token]);
+
+  async function verify() {
+    if (!token || busy) return;
+    setBusy(true);
+    setStatus('verifying');
+    setMessage('');
+    try {
+      await client.auth.verifyEmail(token);
+      setStatus('success');
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : 'Unable to verify this link.'
+      );
+      setStatus('error');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function resend(e: FormEvent) {
     e.preventDefault();
-    if (cooldown > 0) return;
+    if (cooldown > 0 || busy) return;
     setBusy(true);
     setMessage('');
     try {
-      await fetch(`${baseUrl(apiUrl)}/v1/verification/resend`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
+      await client.auth.resendVerification(email);
       // Always reassuring — never reveal whether the account exists.
       setMessage(
         `If an account exists for ${email}, a new verification link is on its way.`
@@ -121,9 +102,39 @@ export function EmailVerification({
     </div>
   );
 
+  if (status === 'ready') {
+    return (
+      <div className="slx-auth-card slx-card">
+        <div className="slx-state-icon" aria-hidden="true">
+          <MailIcon />
+        </div>
+        <p className="slx-eyebrow">Email verification</p>
+        <h1 className="slx-title" ref={titleRef} tabIndex={-1}>
+          Confirm your email
+        </h1>
+        <p className="slx-subtitle">
+          Select Verify email to confirm this address. This link works once.
+        </p>
+        <button
+          type="button"
+          className="slx-btn"
+          onClick={() => void verify()}
+          disabled={busy}
+        >
+          Verify email
+        </button>
+        {backLink}
+      </div>
+    );
+  }
+
   if (status === 'verifying') {
     return (
-      <div className="slx-card" aria-busy="true" aria-live="polite">
+      <div
+        className="slx-auth-card slx-card"
+        aria-busy="true"
+        aria-live="polite"
+      >
         <div className="slx-state-icon is-loading" aria-hidden="true">
           <span className="slx-spinner-lg" />
         </div>
@@ -141,7 +152,7 @@ export function EmailVerification({
 
   if (status === 'success') {
     return (
-      <div className="slx-card" aria-live="polite">
+      <div className="slx-auth-card slx-card" aria-live="polite">
         <div
           className="slx-state-icon is-success is-centered"
           aria-hidden="true"
@@ -167,7 +178,7 @@ export function EmailVerification({
           Email verified
         </h1>
         <p className="slx-subtitle slx-title-centered">
-          You&apos;re all set — redirecting you now.
+          Your email is confirmed. You can continue to your account.
         </p>
         {onSuccess && (
           <button type="button" className="slx-btn" onClick={onSuccess}>
@@ -181,7 +192,7 @@ export function EmailVerification({
 
   if (status === 'error') {
     return (
-      <div className="slx-card slx-card-error">
+      <div className="slx-auth-card slx-card slx-card-error">
         <div className="slx-state-icon is-error" aria-hidden="true">
           <AlertIcon />
         </div>
@@ -233,7 +244,7 @@ export function EmailVerification({
   }
 
   return (
-    <div className="slx-card">
+    <div className="slx-auth-card slx-card">
       <div className="slx-state-icon" aria-hidden="true">
         <MailIcon />
       </div>

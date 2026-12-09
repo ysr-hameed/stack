@@ -46,6 +46,8 @@ export interface UpdateUserInput {
 }
 
 export interface SessionResponse {
+  /** Complete safe profile when supported by the server; avoids a second user request. */
+  profile?: SlyxupUser;
   ok: true;
   user: Pick<SlyxupUser, 'id' | 'email'> & {
     name?: string | null;

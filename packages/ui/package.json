@@ -1,7 +1,7 @@
 {
   "name": "@slyxup/ui",
-  "version": "3.2.0",
-  "description": "SlyxUp UI components — auth, billing, Paddle checkout",
+  "version": "3.3.0",
+  "description": "SlyxUp UI components \u2014 auth, billing, Paddle checkout",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -15,12 +15,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/slyxup/stack.git",
+    "url": "git+https://github.com/ysr-hameed/stack.git",
     "directory": "packages/ui"
   },
-  "homepage": "https://github.com/slyxup/stack/tree/main/packages/ui#readme",
+  "homepage": "https://github.com/ysr-hameed/stack/tree/main/packages/ui#readme",
   "bugs": {
-    "url": "https://github.com/slyxup/stack/issues"
+    "url": "https://github.com/ysr-hameed/stack/issues"
   },
   "author": "SlyxUp <hello@slyxup.com>",
   "license": "MIT",
@@ -40,6 +40,6 @@
     "@types/react": "^18",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }

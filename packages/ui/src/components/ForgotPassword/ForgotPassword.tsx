@@ -1,4 +1,3 @@
-import { DEFAULT_AUTH_API_URL, SlyxupClient } from '@slyxup/core';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftIcon,
@@ -7,10 +6,13 @@ import {
   MailIcon,
   SendIcon,
 } from '../../icons';
+import { useComponentClient } from '../../lib/use-component-client';
 import { injectStyles } from '../../styles';
 
 export interface ForgotPasswordProps {
   apiUrl?: string;
+  /** Required for standalone project-scoped forms without a provider. */
+  publishableKey?: string;
   onSuccess?: () => void;
   onBackToSignIn?: () => void;
 }
@@ -20,10 +22,12 @@ const RESEND_COOLDOWN_S = 30;
 /** Request a password-reset email. */
 export function ForgotPassword({
   apiUrl,
+  publishableKey,
   onSuccess,
   onBackToSignIn,
 }: ForgotPasswordProps) {
   injectStyles();
+  const client = useComponentClient(apiUrl, publishableKey);
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -42,27 +46,15 @@ export function ForgotPassword({
     return () => clearTimeout(t);
   }, [cooldown]);
 
-  useEffect(() => {
-    if (error) {
-      const t = setTimeout(() => setError(null), 5000);
-      return () => clearTimeout(t);
-    }
-  }, [error]);
-
   async function send(emailToSend: string): Promise<boolean> {
     try {
-      await fetch(
-        `${(apiUrl ?? process.env.VITE_SLYXUP_API_URL ?? DEFAULT_AUTH_API_URL).replace(/\/$/, '')}/v1/verification/password/forgot`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: emailToSend }),
-        }
-      );
-      // Always success — never reveal account existence.
+      await client.auth.forgotPassword(emailToSend);
+      // The API keeps account existence private; transport failures remain errors.
       return true;
     } catch {
-      setError('Network problem. Check your connection and try again.');
+      setError(
+        'Unable to send the reset link. Please wait a moment and try again.'
+      );
       return false;
     }
   }
@@ -78,12 +70,12 @@ export function ForgotPassword({
       setCooldown(RESEND_COOLDOWN_S);
       onSuccess?.();
     }
-    void SlyxupClient; // tree-shake guard
   }
 
   async function resend() {
     if (cooldown > 0 || busy) return;
     setBusy(true);
+    setError(null);
     const ok = await send(email);
     setBusy(false);
     if (ok) setCooldown(RESEND_COOLDOWN_S);
@@ -99,7 +91,7 @@ export function ForgotPassword({
 
   if (sent) {
     return (
-      <div className="slx-card" aria-live="polite">
+      <div className="slx-auth-card slx-card" aria-live="polite">
         <div
           className="slx-state-icon is-success is-centered"
           aria-hidden="true"
@@ -152,13 +144,18 @@ export function ForgotPassword({
             spam and promotions folders.
           </span>
         </div>
+        {error && (
+          <p className="slx-error-text" role="alert">
+            {error}
+          </p>
+        )}
         {backLink}
       </div>
     );
   }
 
   return (
-    <div className={`slx-card${error ? ' slx-card-error' : ''}`}>
+    <div className={`slx-auth-card slx-card${error ? ' slx-card-error' : ''}`}>
       <div className="slx-state-icon" aria-hidden="true">
         <MailIcon />
       </div>

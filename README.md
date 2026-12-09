@@ -1,81 +1,172 @@
-# SlyxUp Stack — CF Workers + D1 (github.com/slyxup/stack)
+# SlyxUp Stack
 
-> **Monorepo: `slyxup.com/stack/`** — domain-based, CF-only. Root `slyxup.com/` has no git.
+**Open-source authentication and billing for React and TypeScript, built on Cloudflare Workers and D1.**
 
-```
-slyxup.com/stack               ← monorepo (here, pnpm + wrangler)
-├── auth/     → deployed Auth Worker (Hono + D1 + KV)
-├── web/      → https://stack.slyxup.com (Vite + React 19, `stack-frontend` Worker)
-├── billing/  → deployed Billing Worker (Hono + separate D1 + Paddle)
-├── examples/  → starter apps
-└── packages/{core,ui}
-```
+Give each product its own users, sessions, keys and domains. Use the headless SDK
+with your own interface, or compose React sign-in, account and billing screens.
+Run the auth service, billing service and developer console on Cloudflare.
 
-## AI Agent — Start Here (Read in order)
+[Documentation](https://stack.slyxup.com/docs) · [Integration guide](INTEGRATION_GUIDE.md) ·
+[Core SDK](packages/core/README.md) · [React UI](packages/ui/README.md) ·
+[Contribute](CONTRIBUTING.md) · [Release status](RELEASE_READINESS.md)
 
-**Integrating with the platform? Start with [INTEGRATION_GUIDE.md](INTEGRATION_GUIDE.md)**, then [core API](packages/core/README.md) and [UI components](packages/ui/README.md). The guide covers the shipped REST API and the two published packages. Check [RELEASE_READINESS.md](RELEASE_READINESS.md) for verification evidence and release blockers.
+## What you can build
 
-1. **`AGENTS.md`** — build order db→api→core→ui, what to make/NOT
-2. **`TECH_STACK.md`** — CF Workers, D1 limits (100 params, BOOLEAN etc.)
-3. **`DRIZZLE_GUIDE.md`** — `pnpm db:generate → migrate:local → migrate:remote` EVERY schema change
-4. **`ENV_GUIDE.md`** — `.dev.vars` + `wrangler secret put`, dev/prod parity
-5. **`INTEGRATION_GUIDE.md`** — implementation recipes and SDK migration instructions
-6. **`WORKFLOW.md`** — branching, conventional commits, husky, changesets, CI
-7. **`LIMITATIONS.md`** — what AI must not bypass
-8. **`ROADMAP.md`** + **`RELEASE_READINESS.md`** — product direction and verified status
+- **Authentication:** email/password, email verification, password reset, Google and GitHub OAuth.
+- **Sessions:** database-backed access and refresh sessions, session listing and revocation.
+- **Project isolation:** publishable and secret keys, allowed domains, users and project membership.
+- **Billing:** a separate Paddle-backed service for subscriptions, checkout and invoices.
+- **React interfaces:** ready-made forms and account/billing components, scoped themes and composable layouts.
+- **Developer console:** project, user, key, domain and billing management with public documentation.
 
-## Industry Standard — Modern
+The source includes **3.3.0 UI compositions**: Canvas, Atelier and Terminal,
+with editable fonts, compact mobile forms and billing/settings primitives.
+Source code and deployed services are not proof of an npm release. Check the package registry and [release evidence](RELEASE_READINESS.md)
+before upgrading production applications.
 
-- **Conventional commits** + `commitlint` + `husky` + `lint-staged` (biome)
-- **Biome** format & lint, `tsc strict`, `turbo` + `changesets` versioning
-- **Branch protection** `main` requires `ci.yml` green, no direct push
-- **Drizzle** `sqliteTable` + `wrangler d1 migrations apply` both envs, `wrangler types`
-- **Security** `CODEQL`, `SECURITY.md`, `wrangler secret put` only
+## Add auth to a React app
 
-## Quick Start — Admin web app (real API, no demo data)
-
-```bash
-cd slyxup.com/stack/web
-corepack pnpm install
-cp .env.example .env        # VITE_API_URL → your Auth Worker URL
-pnpm dev                    # → http://localhost:5173
-# sign in with a real Auth Worker account → /admin
+```sh
+pnpm add @slyxup/core @slyxup/ui
 ```
 
-> Single source of truth for the first admin: `auth/src/services/bootstrap.service.ts`
-> (`POST /v1/setup/bootstrap` claims the admin account while the users table
-> is empty; `BOOTSTRAP_ADMIN_EMAIL` in the active
-> `auth/wrangler.com-workers-dev.jsonc`). There is no default password.
-> Choose the password during bootstrap; passwords are never committed or
-> printed by the application.
+Create a project and register your application's domain in the console, then use
+its publishable key. Pass Vite environment variables explicitly:
 
-**Full CF (auth + billing) — Dev First**
+```tsx
+import { SlyxUpProvider, SignIn, useUser } from '@slyxup/ui';
 
-```bash
-cd slyxup.com/stack
-pnpm install
-cp .env.example auth/.dev.vars
-# The active deployed configs are auth/wrangler.com-workers-dev.jsonc and
-# billing/wrangler.com-workers-dev.jsonc. Use your own D1/KV IDs when self-hosting.
-pnpm typecheck && pnpm build
+function Account() {
+  const { isLoaded, user } = useUser();
+  if (!isLoaded) return <p>Loading your account…</p>;
+  return user ? <p>Signed in as {user.email}</p> : <SignIn />;
+}
+
+export default function App() {
+  return (
+    <SlyxUpProvider
+      apiUrl={import.meta.env.VITE_SLYXUP_API_URL}
+      publishableKey={import.meta.env.VITE_SLYXUP_PUBLISHABLE_KEY}
+      tokenStorage="sessionStorage"
+    >
+      <Account />
+    </SlyxUpProvider>
+  );
+}
+```
+
+A publishable key identifies a project; it does not authenticate a user. Secret
+keys belong only on your server. For sign-up, verification, OAuth redirects and
+server-side authorization, follow the [complete integration guide](INTEGRATION_GUIDE.md).
+
+## Understand sessions before choosing storage
+
+| Integration | Where credentials live | What you implement |
+| --- | --- | --- |
+| Browser SDK, default | Memory | Sign-in again after reload, or choose persistence |
+| Browser SDK, `sessionStorage` | Project-scoped browser session storage | Protect against XSS; validate authorization on your API |
+| Server-rendered app / backend-for-frontend | Your application's HttpOnly cookies | Same-origin login, refresh and logout routes; CSRF protection |
+| SlyxUp developer console | Browser credentials for the platform session | Server-verified identity and explicit session revocation |
+
+SlyxUp cannot set an HttpOnly cookie for an unrelated application's domain. For
+cookie-based integrations, your server owns those cookies and sends the session
+to the auth service. Read [session transport and recipes](INTEGRATION_GUIDE.md)
+for access-token rotation, cookie attributes and logout behavior.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  App[Your React or TypeScript app] --> SDK[Core SDK / React UI]
+  SDK --> Auth[Auth Worker · Hono]
+  SDK --> Billing[Billing Worker · Paddle]
+  Console[Console + public docs] --> Auth
+  Console --> Billing
+  Auth --> AuthDB[(Auth D1 + KV)]
+  Billing --> BillingDB[(Billing D1)]
+  Billing -. read-only session validation .-> AuthDB
+```
+
+Billing owns billing tables. The auth service does not own payment state. Workers
+use Drizzle's SQLite schema and D1 bindings; no PostgreSQL or Docker is required.
+
+| Path | Responsibility |
+| --- | --- |
+| `auth/` | Authentication API, sessions, projects, email and OAuth |
+| `billing/` | Paddle, subscriptions, invoices and billing webhooks |
+| `packages/core/` | Framework-independent TypeScript SDK |
+| `packages/ui/` | React provider, hooks, components and themes |
+| `web/` | Vite console and static HTML/Markdown docs, served by a Worker |
+| `examples/` | Integration examples |
+
+## Run locally
+
+Use Node 24 and the pnpm version pinned in `package.json`.
+
+```sh
+git clone https://github.com/ysr-hameed/stack.git
+cd stack
+pnpm install --frozen-lockfile
 pnpm --filter auth db:migrate:local
 pnpm --filter billing db:migrate:local
-pnpm --filter auth dev  # localhost:8787; run billing separately on 8788
+pnpm typecheck
+pnpm build
 ```
 
-Web deployment (Cloudflare Worker Static Assets):
+Configure local bindings and `.dev.vars` using [ENV_GUIDE.md](ENV_GUIDE.md) before
+starting services. Use your own D1/KV resources when self-hosting; the active
+Wrangler configs identify the existing deployment and must not be blindly reused.
 
-```bash
-pnpm --filter web build
-pnpm --filter web run deploy
+```sh
+# Run in separate terminals
+pnpm dev:auth
+pnpm dev:billing
+pnpm dev:web
 ```
 
-**Dev → Prod Flow (tumhara flow):**
-1. **Dev me banao:** `git checkout -b feat/xxx` pe code, `pnpm changeset` (if SDK change), local verify `pnpm typecheck/lint/build` + `wrangler deploy --dry-run` + `npm publish --dry-run`.
-2. **Verify karo:** `git diff`, `curl /v1/health`, `wrangler d1 execute --local` — sab sahi lage tab hi aage.
-3. **Release:** review a changeset, run `pnpm exec changeset version`, and commit the reviewed version/lockfile changes through the normal PR process. Deployment follows successful main-branch CI. SDK publication is a manual verified workflow using committed versions; it never guesses versions or hides publish failures. Breaking session changes need consumer migration before rollout.
+There is no shared default administrator password. Use the supported bootstrap
+flow described in the environment guide. Never commit `.dev.vars` or tokens.
 
-Deploy (prod): `pnpm --filter auth deploy` / `pnpm --filter billing deploy` (requires Cloudflare access and the release checks in `RELEASE_READINESS.md`)
-Verify prod: `gh run list`, `npm view @slyxup/core version`, and the `/v1/health` endpoints configured in the active Wrangler files.
+## Documentation for people and agents
 
-Use the pnpm version pinned in `package.json` through Corepack. For setup and deployment details, see `ENV_GUIDE.md` and `RELEASE_READINESS.md`.
+The docs are served as complete HTML without requiring JavaScript. Each guide also
+has a Markdown representation, and the full corpus is available for tooling:
+
+```sh
+curl -fsS https://stack.slyxup.com/docs/core-sdk.md
+curl -fsS https://stack.slyxup.com/llms.txt
+curl -fsS https://stack.slyxup.com/llms-full.txt
+```
+
+Start with [INTEGRATION_GUIDE.md](INTEGRATION_GUIDE.md), then the relevant package
+README. Contributors should also read [AGENTS.md](AGENTS.md),
+[TECH_STACK.md](TECH_STACK.md) and [DRIZZLE_GUIDE.md](DRIZZLE_GUIDE.md). Public API
+changes must update their package README in the same change.
+
+## Quality and releases
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm build
+pnpm test
+pnpm test:runtime
+```
+
+Runtime checks exercise local Workers and fresh D1 migrations. They complement
+unit tests; neither is a claim that every production integration was exercised.
+
+GitHub Actions verifies pushes and pull requests. Successful main-branch CI
+triggers Cloudflare deployment, with independent auth, billing and web account
+variables. SDK publishing is a separate manual workflow after version and preview
+review. See [CI secrets and deployment](ENV_GUIDE.md) for setup; existing Worker
+runtime secrets are preserved.
+
+## Help improve the stack
+
+Bug reports with a minimal reproduction, integration examples, accessibility fixes,
+clearer docs and regression tests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+Report security issues according to [SECURITY.md](SECURITY.md), not public issues
+containing credentials or session tokens.
+
+[MIT license](LICENSE)

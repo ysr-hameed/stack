@@ -1,6 +1,7 @@
 'use client';
 
 import type { CSSProperties } from 'react';
+import { formatMoney } from '../../lib/money';
 import { useScopedTheme } from '../../lib/scoped-theme';
 import { injectStyles } from '../../styles';
 import type { SlyxUpTheme } from '../../theme';
@@ -162,9 +163,9 @@ export function CurrentPlanCard({
       {showPrice && (
         <div style={{ marginTop: 10 }}>
           <span className="slx-price" style={{ fontSize: 30 }}>
-            $
-            {((subscription.amount as number) / 100).toFixed(
-              (subscription.amount as number) % 100 === 0 ? 0 : 2
+            {formatMoney(
+              subscription.amount as number,
+              subscription.currency ?? 'USD'
             )}
           </span>{' '}
           <span style={{ fontSize: 13, color: 'var(--slx-muted)' }}>

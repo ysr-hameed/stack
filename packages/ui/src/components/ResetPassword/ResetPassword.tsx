@@ -1,4 +1,3 @@
-import { DEFAULT_AUTH_API_URL } from '@slyxup/core';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import {
   AlertIcon,
@@ -7,6 +6,7 @@ import {
   ClockIcon,
   ShieldCheckIcon,
 } from '../../icons';
+import { useComponentClient } from '../../lib/use-component-client';
 import { injectStyles } from '../../styles';
 import { PasswordField } from '../PasswordField';
 import { PasswordStrength } from '../PasswordStrength';
@@ -15,6 +15,7 @@ export interface ResetPasswordProps {
   /** Reset token (from email link ?token=...) */
   token: string;
   apiUrl?: string;
+  publishableKey?: string;
   onSuccess?: () => void;
   /** Optional "Back to sign in" link under the card. */
   onBackToSignIn?: () => void;
@@ -26,10 +27,12 @@ const MIN_LENGTH = 8;
 export function ResetPassword({
   token,
   apiUrl,
+  publishableKey,
   onSuccess,
   onBackToSignIn,
 }: ResetPasswordProps) {
   injectStyles();
+  const client = useComponentClient(apiUrl, publishableKey);
   const [password, setPassword] = useState('');
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -41,13 +44,6 @@ export function ResetPassword({
     titleRef.current?.focus();
   }, [done]);
 
-  useEffect(() => {
-    if (error) {
-      const t = setTimeout(() => setError(null), 5000);
-      return () => clearTimeout(t);
-    }
-  }, [error]);
-
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (password.length < MIN_LENGTH) {
@@ -57,22 +53,7 @@ export function ResetPassword({
     setBusy(true);
     setError(null);
     try {
-      const base = (
-        apiUrl ??
-        process.env.VITE_SLYXUP_API_URL ??
-        DEFAULT_AUTH_API_URL
-      ).replace(/\/$/, '');
-      const res = await fetch(`${base}/v1/verification/password/reset`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, password }),
-      });
-      if (!res.ok) {
-        const data = await res
-          .json()
-          .catch(() => ({ error: 'Invalid or expired link' }));
-        throw new Error(data.error ?? 'Invalid or expired link');
-      }
+      await client.auth.resetPassword(token, password);
       setDone(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong.');
@@ -91,7 +72,7 @@ export function ResetPassword({
 
   if (done) {
     return (
-      <div className="slx-card" aria-live="polite">
+      <div className="slx-auth-card slx-card" aria-live="polite">
         <div
           className="slx-state-icon is-success is-centered"
           aria-hidden="true"
@@ -132,7 +113,7 @@ export function ResetPassword({
   }
 
   return (
-    <div className={`slx-card${error ? ' slx-card-error' : ''}`}>
+    <div className={`slx-auth-card slx-card${error ? ' slx-card-error' : ''}`}>
       <div className="slx-state-icon" aria-hidden="true">
         <ShieldCheckIcon />
       </div>

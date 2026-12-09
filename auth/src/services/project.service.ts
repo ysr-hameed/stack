@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import { randomToken, randomUUID, sha256Hex } from '../lib/crypto';
 import { getDb } from '../lib/db';
 import { hashPassword, verifyPassword } from '../lib/password';
@@ -103,19 +103,18 @@ export async function listProjects(
   developerId: string
 ) {
   const db = getDb(env);
-  const memberships = await db
-    .select({ projectId: projectMembers.projectId })
-    .from(projectMembers)
+  return db
+    .select({
+      ...getTableColumns(projects),
+      userCount:
+        sql<number>`(select count(*) from ${users} where ${users.projectId} = ${projects.id})`.mapWith(
+          Number
+        ),
+    })
+    .from(projects)
+    .innerJoin(projectMembers, eq(projectMembers.projectId, projects.id))
     .where(eq(projectMembers.developerId, developerId))
     .all();
-  const ids = memberships.map((m) => m.projectId);
-  if (ids.length === 0) return [];
-  const rows = await db
-    .select()
-    .from(projects)
-    .where(inArray(projects.id, ids))
-    .all();
-  return rows;
 }
 
 export async function getProject(env: { DB: D1Database }, projectId: string) {
@@ -214,6 +213,7 @@ export async function verifyApiKey(
       type: apiKeys.type,
       environment: apiKeys.environment,
       prefix: apiKeys.prefix,
+      expiresAt: apiKeys.expiresAt,
       projectEnvironment: projects.environment,
     })
     .from(apiKeys)
@@ -222,6 +222,7 @@ export async function verifyApiKey(
     .get();
   if (!row) return null;
   if (
+    (row.expiresAt !== null && row.expiresAt.getTime() <= Date.now()) ||
     !row.projectEnvironment ||
     row.projectEnvironment !== row.environment ||
     row.prefix !== candidate.slice(0, candidate.indexOf('_'))

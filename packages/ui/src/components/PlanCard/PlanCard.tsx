@@ -1,6 +1,7 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { formatMoney } from '../../lib/money';
 import { useScopedTheme } from '../../lib/scoped-theme';
 import { injectStyles } from '../../styles';
 import type { SlyxUpTheme } from '../../theme';
@@ -18,6 +19,11 @@ export interface PlanCardPlan {
 
 export interface PlanCardProps {
   plan: PlanCardPlan;
+  locale?: string;
+  variant?: 'outline' | 'elevated' | 'minimal';
+  description?: ReactNode;
+  footer?: ReactNode;
+  renderPrice?: (plan: PlanCardPlan) => ReactNode;
   /** Renders the disabled current-plan state instead of the CTA. */
   current?: boolean;
   currentLabel?: string;
@@ -34,6 +40,11 @@ export interface PlanCardProps {
 /** Single pricing card — use standalone or inside PricingTable. */
 export function PlanCard({
   plan,
+  locale,
+  description,
+  footer,
+  renderPrice,
+  variant = 'outline',
   current = false,
   currentLabel = 'Current plan',
   ctaLabel = 'Get started',
@@ -52,6 +63,8 @@ export function PlanCard({
       className={`slx-card slx-card-hover${plan.isPopular && !current ? ' slx-card-featured' : ''} ${className ?? ''}`}
       style={{
         position: 'relative',
+        boxShadow: variant === 'elevated' ? undefined : 'none',
+        border: variant === 'minimal' ? '0' : undefined,
         display: 'flex',
         flexDirection: 'column',
         ...style,
@@ -64,8 +77,13 @@ export function PlanCard({
       <h3 style={{ fontSize: 15, fontWeight: 550, color: 'var(--slx-muted)' }}>
         {plan.name}
       </h3>
+      {description && <div className="slx-subtitle">{description}</div>}
       <div style={{ margin: '8px 0 2px' }}>
-        <span className="slx-price">${(plan.amount / 100).toFixed(0)}</span>
+        <span className="slx-price">
+          {renderPrice
+            ? renderPrice(plan)
+            : formatMoney(plan.amount, plan.currency, locale)}
+        </span>
         <span style={{ fontSize: 14, color: 'var(--slx-muted)' }}>
           /{plan.interval}
         </span>
@@ -119,6 +137,7 @@ export function PlanCard({
       >
         {current ? currentLabel : ctaLabel}
       </button>
+      {footer && <div style={{ marginTop: 16 }}>{footer}</div>}
     </div>
   );
 }

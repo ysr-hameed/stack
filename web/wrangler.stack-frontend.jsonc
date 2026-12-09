@@ -7,15 +7,29 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/docs",
+      "/docs/*",
+      "/llms-full.txt",
+      "/v1/verification/*",
+      "/v1/billing/*"
+    ],
+    "html_handling": "none"
   },
-  "routes": [{
-    "pattern": "stack.slyxup.com",
-    "custom_domain": true
-  }],
-  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "routes": [
+    {
+      "pattern": "stack.slyxup.com",
+      "custom_domain": true
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
   "vars": {
     "APP_NAME": "SlyxUp Stack",
-    "BILLING_UPSTREAM": "https://billing-slyxup-com.billing-86c.workers.dev"
+    "BILLING_UPSTREAM": "https://billing-slyxup-com.billing-86c.workers.dev",
+    "AUTH_UPSTREAM": "https://auth-slyxup-com.auth-0f4.workers.dev"
   }
 }

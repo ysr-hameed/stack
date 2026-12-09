@@ -90,17 +90,28 @@ export class BillingClient {
   private readonly getToken?: () => string | undefined;
 
   constructor(options: BillingClientOptions = {}) {
-    const raw = (
-      options.apiUrl ??
-      getEnvApiUrl() ??
-      DEFAULT_BILLING_API_URL
-    );
+    const raw = options.apiUrl ?? getEnvApiUrl() ?? DEFAULT_BILLING_API_URL;
     this.apiUrl = normalizeApiUrl(raw);
     this.publishableKey = options.publishableKey;
     this.getToken = options.getToken;
   }
 
-  private async req<T>(path: string, init?: RequestInit): Promise<T> {
+  private readonly pendingReads = new Map<string, Promise<unknown>>();
+
+  private req<T>(path: string, init?: RequestInit): Promise<T> {
+    if ((init?.method ?? 'GET').toUpperCase() !== 'GET')
+      return this.reqInner<T>(path, init);
+    const key = JSON.stringify([path, this.getToken?.()]);
+    const existing = this.pendingReads.get(key);
+    if (existing) return existing as Promise<T>;
+    const pending = this.reqInner<T>(path, init).finally(() => {
+      this.pendingReads.delete(key);
+    });
+    this.pendingReads.set(key, pending);
+    return pending;
+  }
+
+  private async reqInner<T>(path: string, init?: RequestInit): Promise<T> {
     const token = this.getToken?.();
     const authHeaders: Record<string, string> = {};
     if (token) authHeaders.Authorization = `Bearer ${token}`;
@@ -108,7 +119,9 @@ export class BillingClient {
       authHeaders['X-Publishable-Key'] = this.publishableKey;
     let res: Response;
     const headers = new Headers({
-      'Content-Type': 'application/json',
+      ...(init?.body !== undefined
+        ? { 'Content-Type': 'application/json' }
+        : {}),
       ...authHeaders,
     });
     new Headers(init?.headers).forEach((value, key) => headers.set(key, value));

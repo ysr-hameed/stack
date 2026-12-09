@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/@changesets/config@3.1.0/schema.json",
-  "changelog": ["@changesets/changelog-github", { "repo": "slyxup/stack" }],
+  "changelog": ["@changesets/changelog-github", { "repo": "ysr-hameed/stack" }],
   "commit": false,
   "fixed": [],
   "linked": [],

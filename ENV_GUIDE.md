@@ -18,7 +18,7 @@ Public hostnames are deployment targets, not directory/package names. Use `pnpm 
 - Browser variables are public. Vite substitutes `import.meta.env.VITE_*`. Pass values explicitly to package constructors/providers. Never put `sk_*`, Paddle API keys, webhook secrets or bootstrap tokens in browser variables.
 - Wrangler vars are deployment configuration. Vite public values must be present **at build time**; Pages runtime vars do not rewrite a built JavaScript bundle.
 
-Auth configuration includes `APP_URL`, `API_URL`, `HOSTED_AUTH_URL`, `CORS_ORIGINS`, `ALLOWED_REDIRECT_ORIGINS`, OAuth client IDs and email sender settings. Relevant secrets include `SESSION_SECRET`, `ENCRYPTION_KEY`, OAuth client secrets and the configured email provider key. See `.env.example` and `auth/src/lib/better-auth.ts` for exact current requirements.
+Auth configuration includes `EMAIL_LINK_URL` (hosted email links, independent of OAuth callbacks), `APP_URL`, `API_URL`, `HOSTED_AUTH_URL`, `CORS_ORIGINS`, `ALLOWED_REDIRECT_ORIGINS`, OAuth client IDs and email sender settings. Relevant secrets include `SESSION_SECRET`, `ENCRYPTION_KEY`, OAuth client secrets and the configured email provider key. See `.env.example` and `auth/src/lib/better-auth.ts` for exact current requirements.
 
 Billing API calls use `https://billing-slyxup-com.billing-86c.workers.dev`, while Paddle checkout uses the permanent approved page `https://stack.slyxup.com/pay`; the Stack Worker proxies that page and its billing config request to Billing. Project `environment=test` selects Paddle Sandbox; project `environment=live` selects Paddle Production. Configure `PADDLE_SANDBOX_API_KEY`, `PADDLE_SANDBOX_CLIENT_TOKEN`, `PADDLE_SANDBOX_WEBHOOK_SECRET`, `PADDLE_PRODUCTION_API_KEY`, `PADDLE_PRODUCTION_CLIENT_TOKEN`, and `PADDLE_PRODUCTION_WEBHOOK_SECRET` as Worker secrets. API and webhook keys are server secrets; client tokens are only returned by the authenticated mode-aware config endpoint. Paddle Website Approval must include `stack.slyxup.com`, and notifications should use `https://billing-slyxup-com.billing-86c.workers.dev/v1/webhooks/paddle`.
 
@@ -65,3 +65,27 @@ Cloudflare auth must target the intended account and resource IDs. New self-host
 For OAuth register exact callback URLs at each provider (`/v1/oauth/callback/google`, `/v1/oauth/callback/github`) and the return hostname on the project. Use SDK 3.0.0's proof-key redirect/exchange, not a hand-built project OAuth URL. A domain/CORS allowlist is never a substitute for authenticated resource authorization.
 
 After deployment, check both health endpoints, real verified-user login, session rejection, consumer origins, email delivery and Paddle sandbox lifecycle. Record deployment IDs for rollback. Production SDK publication is separate from Worker deployment; changing a Worker does not update installed consumer packages.
+
+## GitHub Actions deployment (ysr-hameed/stack)
+
+Set repository Actions secrets using GitHub's Settings → Secrets and variables →
+Actions, or hidden terminal prompts (never paste tokens into chat or commit them):
+
+```sh
+gh secret set CLOUDFLARE_API_TOKEN --repo ysr-hameed/stack
+gh secret set NPM_TOKEN --repo ysr-hameed/stack
+```
+
+The Cloudflare token must cover the three accounts used by the active Worker
+configs, with Worker deployment, D1 migration and relevant route permissions.
+Repository variables `AUTH_ACCOUNT_ID`, `BILLING_ACCOUNT_ID`, and `WEB_ACCOUNT_ID`
+select each account independently. Existing Worker runtime secrets are preserved;
+these workflows do not run `wrangler secret put` or upload local env files.
+
+A push to `main` runs CI, then verified auth/billing migrations and deployments,
+then the web deployment. Production runs are serialized. Stale revisions are
+rejected before deployment. Feature branches and pull requests do not deploy.
+SDK publication stays a separate manual **3. Release** workflow on main: review
+UI previews and committed package versions before triggering it. An unpublished
+UI preview is not an npm release. The old placeholder staging job is removed;
+production dispatch never silently deploys incomplete staging configuration.

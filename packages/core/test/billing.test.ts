@@ -29,3 +29,17 @@ describe('billing integration', () => {
     await expect(new BillingClient().listInvoices()).rejects.toBeInstanceOf(NetworkError);
   });
 });
+
+it('shares concurrent reads but not settled data or another user session', async () => {
+  const fetcher = vi.fn(async () => Response.json({ subscriptions: [] }));
+  vi.stubGlobal('fetch', fetcher);
+  let token = 'user-a';
+  const client = new BillingClient({ getToken: () => token });
+  await Promise.all([client.listSubscriptions(), client.listSubscriptions()]);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  await client.listSubscriptions();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  const a = client.listSubscriptions(); token = 'user-b';
+  const b = client.listSubscriptions(); await Promise.all([a, b]);
+  expect(fetcher).toHaveBeenCalledTimes(4);
+});

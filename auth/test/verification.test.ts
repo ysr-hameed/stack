@@ -4,7 +4,7 @@ import { verifyApiKey } from '../src/services/project.service';
 import * as tokens from '../src/services/token.service';
 
 vi.mock('../src/services/project.service', () => ({ verifyApiKey: vi.fn() }));
-vi.mock('../src/services/token.service', () => ({ forgotPassword: vi.fn(), resendVerification: vi.fn() }));
+vi.mock('../src/services/token.service', () => ({ forgotPassword: vi.fn(), resendVerification: vi.fn(), verifyEmail: vi.fn() }));
 
 describe('verification project scope', () => {
   beforeEach(() => vi.resetAllMocks());
@@ -28,4 +28,13 @@ describe('verification project scope', () => {
     expect(html).not.toContain('</script><script>evil()');
     expect(html).toContain('\\u003c/script>');
   });
+});
+
+it('does not consume a verification token during scanner GETs', async () => {
+  const response = await app.request('/confirm?token=scanner-token');
+  expect(response.status).toBe(200);
+  expect(tokens.verifyEmail).not.toHaveBeenCalled();
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  expect(response.headers.get('Referrer-Policy')).toBe('no-referrer');
+  expect(await response.text()).toContain('Verify email');
 });

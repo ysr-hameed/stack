@@ -45,7 +45,7 @@ describe('SignIn', () => {
 
   it('renders sign in heading', () => {
     render(<SignIn />);
-    expect(screen.getByRole('heading', { name: /sign in/i })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /welcome back/i })).toBeTruthy();
   });
 
   it('renders email and password inputs', () => {
@@ -125,8 +125,8 @@ describe('SignUp', () => {
     expect(screen.getByRole('heading', { name: /create your account/i })).toBeTruthy();
   });
 
-  it('renders first name, email, password inputs', () => {
-    render(<SignUp />);
+  it('renders optional first name with email and password', () => {
+    render(<SignUp name />);
     expect(screen.getByLabelText(/first name/i)).toBeTruthy();
     expect(screen.getByLabelText(/email/i)).toBeTruthy();
     expect(screen.getByLabelText(/^password$/i)).toBeTruthy();

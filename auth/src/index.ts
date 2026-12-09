@@ -3,12 +3,12 @@ import { Hono } from 'hono';
 import { createBetterAuth } from './lib/better-auth';
 import { getSessionToken } from './lib/cookies';
 import { getDb } from './lib/db';
+import { log } from './lib/logger';
 import {
   checkEndpointRateLimit,
   checkRateLimit,
   resolveEndpoint,
 } from './lib/rate-limit';
-import { log } from './lib/logger';
 import { projects } from './lib/schema';
 import { csrfMiddleware } from './middleware/csrf';
 import adminRoute from './routes/admin';
@@ -88,7 +88,7 @@ app.use('*', async (c, next) => {
         const jsonRows = await db
           .select({ domains: projects.allowedDomains })
           .from(projects)
-           .all();
+          .all();
         const jsonHosts = jsonRows.flatMap((r) =>
           Array.isArray(r.domains) ? (r.domains as string[]) : []
         );
@@ -100,7 +100,7 @@ app.use('*', async (c, next) => {
             .select({ domain: projectDomains.domain })
             .from(projectDomains)
             .innerJoin(projects, eq(projectDomains.projectId, projects.id))
-             .all();
+            .all();
           tableHosts = tRows.map((r) => r.domain);
         } catch {
           /* table may not exist yet before migration 0007 */
@@ -287,6 +287,21 @@ app.get('/v1/session', async (c) => {
       mustChangePassword:
         (data.user as unknown as { mustChangePassword?: boolean })
           .mustChangePassword ?? false,
+    },
+    profile: {
+      id: data.user.id,
+      projectId: data.user.projectId,
+      email: data.user.email,
+      emailVerified: data.user.emailVerified,
+      username: data.user.username,
+      firstName: data.user.firstName,
+      lastName: data.user.lastName,
+      avatarUrl: data.user.avatarUrl,
+      twoFactorEnabled: data.user.twoFactorEnabled,
+      preferences: data.user.preferences,
+      createdAt: data.user.createdAt,
+      updatedAt: data.user.updatedAt,
+      bio: data.user.bio ?? null,
     },
     session: { id: data.session.id, expiresAt: data.session.expiresAt },
   });

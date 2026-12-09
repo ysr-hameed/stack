@@ -1,5 +1,5 @@
 import { SlyxupError } from '@slyxup/core';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useId, useRef, useState } from 'react';
 import { GitHubIcon, GoogleIcon, KeyholeMark } from '../../icons';
 import { useAuth } from '../../react/hooks/useAuth';
 import { injectStyles } from '../../styles';
@@ -8,13 +8,21 @@ import { PasswordField } from '../PasswordField';
 import { SignIn } from '../SignIn/SignIn';
 
 export interface SignUpProps {
+  title?: string;
+  subtitle?: string;
+  logo?: import('react').ReactNode;
+  footer?: import('react').ReactNode;
+  className?: string;
+  style?: import('react').CSSProperties;
   social?: boolean;
   onSuccess?: () => void;
   onSignInClick?: () => void;
   /** Page layout: 'centered' (default card), 'split' (brand panel + form), 'minimal' (chromeless). */
   layout?: AuthLayout;
-  /** Show the username field (default true) — passed to signUp when filled. */
+  /** Show the username field (default false) — passed to signUp when filled. */
   username?: boolean;
+  /** Collect a first name; default false for a compact signup. */
+  name?: boolean;
   /** Brand panel content for the 'split' layout. */
   brandTitle?: string;
   brandSubtitle?: string;
@@ -23,11 +31,18 @@ export interface SignUpProps {
 
 /** Email/password + OAuth sign-up card. */
 export function SignUp({
+  title = 'Create your account',
+  subtitle = 'Your next chapter starts here.',
+  logo,
+  footer,
+  className = '',
+  style,
   social = true,
   onSuccess,
   onSignInClick,
   layout = 'centered',
-  username: showUsername = true,
+  username: showUsername = false,
+  name: showName = false,
   brandTitle = 'Create your account',
   brandSubtitle = 'A minute to set up. Sign in forever after.',
   brandPoints = [
@@ -37,6 +52,7 @@ export function SignUp({
   ],
 }: SignUpProps) {
   injectStyles();
+  const formId = useId();
   const { signUp, client, oauthChallenge } = useAuth();
   const [firstName, setFirstName] = useState('');
   const [username, setUsername] = useState('');
@@ -46,13 +62,6 @@ export function SignUp({
   const [error, setError] = useState<string | null>(null);
   const [successEmail, setSuccessEmail] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (error) {
-      const t = setTimeout(() => setError(null), 4000);
-      return () => clearTimeout(t);
-    }
-  }, [error]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -101,7 +110,8 @@ export function SignUp({
   return (
     <div
       ref={cardRef}
-      className={`slx-card${error ? ' slx-card-error' : ''}${layout === 'centered' ? '' : ` slx-layout-${layout}`}`}
+      style={style}
+      className={`${className} slx-auth-card slx-card${error ? ' slx-card-error' : ''}${layout === 'centered' ? '' : ` slx-layout-${layout}`}`}
     >
       {layout === 'split' && (
         <div className="slx-split-brand">
@@ -125,13 +135,9 @@ export function SignUp({
             <code>.env.local</code>
           </p>
         )}
-        <div className="slx-mark">
-          <KeyholeMark />
-        </div>
-        <h1 className="slx-title">Create your account</h1>
-        <p className="slx-subtitle">
-          A minute to set up. Sign in forever after.
-        </p>
+        <div className="slx-mark">{logo ?? <KeyholeMark />}</div>
+        <h1 className="slx-title">{title}</h1>
+        <p className="slx-subtitle">{subtitle}</p>
 
         {social && (
           <>
@@ -174,27 +180,29 @@ export function SignUp({
         )}
 
         <form onSubmit={onSubmit}>
-          <div className="slx-field">
-            <label className="slx-label" htmlFor="slx-signup-name">
-              First name
-            </label>
-            <input
-              id="slx-signup-name"
-              className="slx-input"
-              type="text"
-              autoComplete="given-name"
-              placeholder="Ada"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-            />
-          </div>
+          {showName && (
+            <div className="slx-field">
+              <label className="slx-label" htmlFor={`${formId}-name`}>
+                First name
+              </label>
+              <input
+                id={`${formId}-name`}
+                className="slx-input"
+                type="text"
+                autoComplete="given-name"
+                placeholder="Ada"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+              />
+            </div>
+          )}
           {showUsername && (
             <div className="slx-field">
-              <label className="slx-label" htmlFor="slx-signup-username">
+              <label className="slx-label" htmlFor={`${formId}-username`}>
                 Username
               </label>
               <input
-                id="slx-signup-username"
+                id={`${formId}-username`}
                 className="slx-input"
                 type="text"
                 autoComplete="username"
@@ -209,11 +217,11 @@ export function SignUp({
             </div>
           )}
           <div className="slx-field">
-            <label className="slx-label" htmlFor="slx-signup-email">
+            <label className="slx-label" htmlFor={`${formId}-email`}>
               Email
             </label>
             <input
-              id="slx-signup-email"
+              id={`${formId}-email`}
               className="slx-input"
               type="email"
               autoComplete="email"
@@ -224,11 +232,11 @@ export function SignUp({
             />
           </div>
           <div className="slx-field">
-            <label className="slx-label" htmlFor="slx-signup-password">
+            <label className="slx-label" htmlFor={`${formId}-password`}>
               Password
             </label>
             <PasswordField
-              id="slx-signup-password"
+              id={`${formId}-password`}
               value={password}
               onChange={setPassword}
               autoComplete="new-password"
@@ -254,6 +262,7 @@ export function SignUp({
             </button>
           </p>
         )}
+        {footer}
       </div>
     </div>
   );

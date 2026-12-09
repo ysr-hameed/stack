@@ -21,33 +21,57 @@ async function resolveProject(
   return info?.type === 'publishable' ? info.projectId : false;
 }
 
-/** Email link target — verifies then renders a branded page. */
-tokens.get('/confirm', async (c) => {
-  const token = c.req.query('token') ?? '';
-  try {
-    const result = await TokenService.verifyEmail(c.env, token);
-    return c.html(
-      EMAIL_SHELL(
-        'Email verified',
-        `<p class="eyebrow">Email verification</p>
-         <h1 class="ok">Email verified</h1>
-         <p><strong>${result.email}</strong> is confirmed. You can now sign in everywhere.</p>
-         <p class="msg ok">You're all set — close this tab and return to the app.</p>`
-      )
-    );
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : 'Invalid link';
-    return c.html(
-      EMAIL_SHELL(
-        'Verification failed',
-        `<p class="eyebrow">Email verification</p>
-         <h1 class="err">Link invalid or expired</h1>
-         <p class="msg err">${msg}</p>
-         <p>Request a new verification email from the app and try again.</p>`
-      ),
-      400
-    );
-  }
+// Tokens must never enter shared caches or leak in Referer headers.
+tokens.use('*', async (c, next) => {
+  await next();
+  c.header('Cache-Control', 'no-store');
+  c.header('Referrer-Policy', 'no-referrer');
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('X-Frame-Options', 'DENY');
+});
+
+/** GET is safe for mail scanners: consume the token only after a user action. */
+tokens.get('/confirm', (c) => {
+  const token = JSON.stringify(c.req.query('token') ?? '').replace(
+    /</g,
+    '\\u003c'
+  );
+  return c.html(
+    EMAIL_SHELL(
+      'Verify your email',
+      `
+    <p class="eyebrow">Email verification</p>
+    <h1>Confirm your email</h1>
+    <p>Confirm the email address for your account, then return to your app.</p>
+    <form id="verify"><button type="submit">Verify email</button></form>
+    <p id="result" role="status" aria-live="polite"></p>
+    <script>
+      const token = ${token};
+      history.replaceState(null, '', location.pathname);
+      document.getElementById('verify').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const button = event.currentTarget.querySelector('button');
+        const result = document.getElementById('result');
+        button.disabled = true;
+        result.textContent = 'Verifying…';
+        try {
+          const response = await fetch('/v1/verification/verify', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token })
+          });
+          const data = await response.json();
+          if (!response.ok || !data.ok) throw new Error(data.error || 'Verification failed');
+          result.textContent = 'Email verified. Return to your app to sign in.';
+          button.hidden = true;
+        } catch (error) {
+          result.textContent = error.message || 'Unable to verify. Request a new link from your app.';
+          button.disabled = false;
+        }
+      });
+    </script>
+  `
+    )
+  );
 });
 
 /** Email link target — hosted password-reset form. */

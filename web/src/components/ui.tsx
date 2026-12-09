@@ -5,6 +5,7 @@ import type {
   InputHTMLAttributes,
   ReactNode,
 } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { twMerge } from 'tailwind-merge';
 
 /* ── shadcn-style button ── */
@@ -21,8 +22,8 @@ const btnBase =
   'inline-flex items-center justify-center gap-1.5 font-medium rounded-lg transition-colors disabled:opacity-50 disabled:pointer-events-none cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
 
 const btnVariants: Record<BtnVariant, string> = {
-  primary: 'bg-[#09090b] text-white hover:bg-[#27272a]',
-  secondary: 'bg-[#09090b] text-white hover:bg-[#27272a]',
+  primary: 'bg-[#20583e] text-white hover:bg-[#17452f]',
+  secondary: 'bg-[#e6eee8] text-[#20583e] hover:bg-[#d7e5da]',
   outline:
     'border border-black/[0.12] bg-white hover:bg-[#f4f4f5] text-[#09090b]',
   ghost: 'text-[#71717a] hover:bg-black/[0.05] hover:text-[#09090b]',
@@ -30,10 +31,10 @@ const btnVariants: Record<BtnVariant, string> = {
 };
 
 const btnSizes: Record<BtnSize, string> = {
-  sm: 'h-8 px-3.5 text-[12.5px]',
-  md: 'h-9 px-4 text-[13.5px]',
+  sm: 'h-11 sm:h-9 px-3.5 text-[12.5px]',
+  md: 'h-11 px-4 text-[13.5px]',
   lg: 'h-11 px-6 text-[14.5px]',
-  icon: 'size-8',
+  icon: 'size-11',
 };
 
 export function Button({
@@ -222,35 +223,47 @@ export function Dialog({
   desc?: string;
   children: ReactNode;
 }) {
-  if (!open) return null;
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      aria-describedby={desc ? descriptionId : undefined}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      className="fixed inset-0 m-auto w-[calc(100%_-_2rem)] max-w-md max-h-[90dvh] overflow-auto rounded-2xl border border-[#dce5df] bg-white p-6 text-[#182d26] shadow-2xl backdrop:bg-black/40"
+    >
       <button
         type="button"
-        aria-label="Close dialog"
         onClick={onClose}
-        className="absolute inset-0 bg-black/50 cursor-default"
-      />
-      <div className="relative w-full max-w-md rounded-xl bg-white p-6 shadow-2xl border border-black/[0.08]">
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute right-4 top-4 rounded-md p-1.5 text-[#71717a] hover:bg-black/[0.05] hover:text-black"
-          aria-label="Close"
+        aria-label="Close"
+        className="absolute right-3 top-3 rounded-lg p-3 text-[#65766d] hover:bg-[#f1f5f2] focus-visible:outline-2"
+      >
+        <X className="size-4" />
+      </button>
+      <h3 id={titleId} className="text-lg font-semibold tracking-tight pr-10">
+        {title}
+      </h3>
+      {desc && (
+        <p
+          id={descriptionId}
+          className="text-sm text-[#65766d] mt-2 leading-relaxed"
         >
-          <X className="size-4" />
-        </button>
-        <h3 className="text-[15px] font-semibold tracking-tight pr-8">
-          {title}
-        </h3>
-        {desc && (
-          <p className="text-[12.5px] text-[#71717a] mt-1 leading-relaxed">
-            {desc}
-          </p>
-        )}
-        <div className="mt-4">{children}</div>
-      </div>
-    </div>
+          {desc}
+        </p>
+      )}
+      <div className="mt-5">{open ? children : null}</div>
+    </dialog>
   );
 }
 

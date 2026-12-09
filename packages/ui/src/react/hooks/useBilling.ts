@@ -30,7 +30,9 @@ export function useBilling(apiUrl?: string) {
       }),
     [billingApiUrl, authClient, userId]
   );
-  return { client };
+  return {
+    client: !apiUrl && auth?.billingClient ? auth.billingClient : client,
+  };
 }
 
 export function usePlans(projectId: string | undefined, apiUrl?: string) {

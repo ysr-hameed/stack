@@ -1,7 +1,7 @@
 {
   "name": "@slyxup/core",
-  "version": "3.2.0",
-  "description": "@slyxup/core — SlyxUp SDK",
+  "version": "3.3.0",
+  "description": "@slyxup/core \u2014 SlyxUp SDK",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -30,12 +30,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/slyxup/stack.git",
+    "url": "git+https://github.com/ysr-hameed/stack.git",
     "directory": "packages/core"
   },
-  "homepage": "https://github.com/slyxup/stack/tree/main/packages/core#readme",
+  "homepage": "https://github.com/ysr-hameed/stack/tree/main/packages/core#readme",
   "bugs": {
-    "url": "https://github.com/slyxup/stack/issues"
+    "url": "https://github.com/ysr-hameed/stack/issues"
   },
   "author": "SlyxUp <hello@slyxup.com>",
   "license": "MIT",
@@ -43,6 +43,6 @@
     "access": "public"
   },
   "devDependencies": {
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   }
 }

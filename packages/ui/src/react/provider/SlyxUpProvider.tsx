@@ -1,6 +1,11 @@
 'use client';
 
-import { DEFAULT_BILLING_API_URL, SlyxupClient, type SlyxupClientOptions } from '@slyxup/core';
+import {
+  BillingClient,
+  DEFAULT_BILLING_API_URL,
+  SlyxupClient,
+  type SlyxupClientOptions,
+} from '@slyxup/core';
 import {
   type ReactNode,
   useCallback,
@@ -63,9 +68,19 @@ function resolveEnvApiUrl(): string | undefined {
 
 function resolveEnvBillingUrl(): string | undefined {
   try {
-    const env = (globalThis as unknown as { process?: { env?: Record<string, string | undefined> } })?.process?.env;
+    const env = (
+      globalThis as unknown as {
+        process?: { env?: Record<string, string | undefined> };
+      }
+    )?.process?.env;
     if (env) {
-      return env.NEXT_PUBLIC_SLYXUP_BILLING_URL ?? env.VITE_SLYXUP_BILLING_URL ?? env.REACT_APP_SLYXUP_BILLING_URL ?? env.EXPO_PUBLIC_SLYXUP_BILLING_URL ?? env.SLYXUP_BILLING_URL;
+      return (
+        env.NEXT_PUBLIC_SLYXUP_BILLING_URL ??
+        env.VITE_SLYXUP_BILLING_URL ??
+        env.REACT_APP_SLYXUP_BILLING_URL ??
+        env.EXPO_PUBLIC_SLYXUP_BILLING_URL ??
+        env.SLYXUP_BILLING_URL
+      );
     }
   } catch {}
   return undefined;
@@ -82,7 +97,8 @@ export function SlyxUpProvider({
   const [oauthChallenge, setOAuthChallenge] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const resolvedApiUrl = apiUrl ?? resolveEnvApiUrl();
-  const resolvedBillingApiUrl = billingApiUrl ?? resolveEnvBillingUrl() ?? DEFAULT_BILLING_API_URL;
+  const resolvedBillingApiUrl =
+    billingApiUrl ?? resolveEnvBillingUrl() ?? DEFAULT_BILLING_API_URL;
   const client = useMemo(() => {
     if (!resolvedKey && typeof window !== 'undefined') {
       console.warn(
@@ -115,13 +131,30 @@ export function SlyxUpProvider({
       const oauth = await client.auth.completeOAuth();
       if (oauth && 'challengeToken' in oauth)
         setOAuthChallenge(oauth.challengeToken);
+      if (
+        client.publishableKey &&
+        client.publishableKey !== 'pk_missing' &&
+        !client.getToken() &&
+        !client.getRefreshToken()
+      ) {
+        setState({
+          isLoaded: true,
+          isSignedIn: false,
+          user: null,
+          sessionId: null,
+          sessionExpiresAt: null,
+        });
+        return;
+      }
       const res = await client.sessions.get();
-      const me = await client.users.me().catch(() => null);
+      const profile =
+        res.profile ?? (await client.users.me().catch(() => null))?.user;
+      setAuthError(null);
       const sessionUser = res.user;
       setState({
         isLoaded: true,
         isSignedIn: true,
-        user: me?.user ?? {
+        user: profile ?? {
           id: sessionUser.id,
           projectId: null,
           email: sessionUser.email,
@@ -172,7 +205,27 @@ export function SlyxUpProvider({
     return () => clearInterval(t);
   }, [reload]);
 
+  const billingClient = useMemo(
+    () =>
+      new BillingClient({
+        apiUrl: resolvedBillingApiUrl,
+        publishableKey: client.publishableKey,
+        getToken: () => client.getToken(),
+      }),
+    [client, resolvedBillingApiUrl]
+  );
   const value: AuthContextValue = {
+    billingClient,
+    resetSession: () => {
+      setAuthError(null);
+      setState({
+        isLoaded: true,
+        isSignedIn: false,
+        user: null,
+        sessionId: null,
+        sessionExpiresAt: null,
+      });
+    },
     client,
     billingApiUrl: resolvedBillingApiUrl,
     oauthChallenge,

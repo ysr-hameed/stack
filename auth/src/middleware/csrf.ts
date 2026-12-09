@@ -84,7 +84,15 @@ export async function csrfMiddleware(c: Context, next: Next) {
   if (!SAFE_METHODS.has(c.req.method)) {
     if (isExempt(path)) {
       await next();
-      // Still expose the token for convenience.
+      // Keep cookie and exposed header paired after login/signup too.
+      if (minted)
+        setCookie(c, COOKIE_NAME, token, {
+          httpOnly: false,
+          secure: new URL(c.req.url).protocol === 'https:',
+          sameSite: 'Lax',
+          maxAge: 60 * 60 * 24,
+          path: '/',
+        });
       c.res.headers.set('X-CSRF-Token', token);
       return;
     }

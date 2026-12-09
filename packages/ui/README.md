@@ -363,7 +363,7 @@ Feature flags on both:
 />
 <SignUp
   social={false}
-  username={false}  // hide the username field (default true, passed to signUp when filled)
+  username={false}  // hide the username field (default false; opt in with username)
 />
 ```
 
@@ -371,7 +371,7 @@ Feature flags on both:
 |---|---|---|
 | `layout` | SignIn, SignUp | `"centered"` |
 | `social` | SignIn, SignUp | `true` |
-| `username` | SignIn (`false`), SignUp (`true`) | see left |
+| `username` | SignIn (`false`), SignUp (`false`) | see left |
 | `brandTitle` / `brandSubtitle` / `brandPoints` | SignIn, SignUp (`split` only) | sensible defaults |
 
 Primary buttons follow the theme: `applyTheme({ primary: "accent" })` renders them in your brand gradient instead of ink.
@@ -479,4 +479,132 @@ Contrast is engineered, not eyeballed: body/secondary/link/error/success text pa
 
 ## License
 
-MIT © [SlyxUp](https://github.com/slyxup/stack)
+MIT © [SlyxUp](https://github.com/ysr-hameed/stack)
+
+## Scoped designs and editable auth cards
+
+```tsx
+import { Appearance, SlyxUpProvider, SignIn } from '@slyxup/ui';
+
+<SlyxUpProvider publishableKey="pk_YOUR_PROJECT" tokenStorage="sessionStorage">
+  <Appearance design="studio" theme={{ mode: 'light', accent: 'blue', font: 'system', radius: 12 }}>
+    <SignIn
+      title="Welcome to Acme"
+      subtitle="Your workspace, ready when you are."
+      logo={<img src="/logo.svg" alt="Acme" />}
+      footer={<a href="/privacy">Privacy policy</a>}
+      layout="centered"
+      onSuccess={() => window.location.assign('/account')}
+    />
+  </Appearance>
+</SlyxUpProvider>
+```
+
+`Appearance` accepts `design="studio" | "outline" | "soft"`, `theme`, `className`, `style`, and children. Use it around auth, profile and billing UI. Each boundary has independent colors, mode, radius and typography. `studio` uses quiet outlined surfaces; `outline` uses strong borders and offset shadows; `soft` uses tinted surfaces and pill buttons. All support light/dark mode and the existing centered/split/minimal auth layouts. Split auth collapses to a single form on narrow screens. Fonts are opt-in; system fonts require no download.
+
+`SignIn` and `SignUp` additionally accept `title`, `subtitle`, `logo`, `footer`, `className`, and `style`. Existing social, username, brand panel and callback props remain supported. CSS variables such as `--slx-bg`, `--slx-ink`, `--slx-accent`, `--slx-border` can override scoped tokens. Sign-up errors remain visible until another submission instead of disappearing on a timer.
+
+The provider loads session and profile concurrently. The core client shares overlapping reads, without caching completed auth results. Network errors surface through `useAuth().authError`; a successful reload clears the error.
+
+
+### Full-page auth compositions (3.3.0)
+
+`AuthPage` composes your existing forms into three responsive layouts: `canvas`
+(calm split page), `atelier` (editorial cobalt), and `terminal` (developer workspace).
+It does not create another client or change session behavior. Wrap it in your existing
+`SlyxUpProvider` when using `SignIn` or `SignUp`.
+
+```tsx
+import { AuthPage, SignIn } from '@slyxup/ui';
+
+<AuthPage design="atelier" brand="Acme" eyebrow="Your creative workspace"
+  heading="Good work starts here." description="Sign in to your Acme account."
+  footer={<a href="/privacy">Privacy policy</a>}>
+  <SignIn />
+</AuthPage>
+```
+
+All content props (`brand`, `eyebrow`, `heading`, `description`, `illustration`,
+`footer`, and `children`) accept React nodes. Use `illustration` to replace the
+built-in decorative artwork. `theme` scopes form tokens to this page; `className`
+and `style` let you customize the container. CSS variables `--slx-page-paper`,
+`--slx-page-ink`, and `--slx-page-accent` customize Canvas branding. Page layouts
+collapse to one column at 700px; decorative artwork is hidden on small screens.
+
+
+`ForgotPassword` uses the surrounding provider's client, including the project's
+publishable key. For standalone usage pass `apiUrl` and `publishableKey` explicitly.
+It reports transport/API errors instead of displaying a false sent confirmation;
+errors remain visible until retry. Account existence is still kept private by the
+API's generic success response. Resend failures are also shown in the sent state.
+
+
+`ResetPassword` also uses the provider client, or explicit standalone `apiUrl` and
+`publishableKey`. It no longer reads `process.env` in the browser. Validation/API
+errors persist until the next submission. `onSuccess` remains the callback for the
+success screen's Continue button; it does not automatically redirect.
+
+
+**Email verification behavior in 3.3.0:** `EmailVerification` with a token now asks
+for an explicit **Verify email** click. Mounting the component does not consume a
+single-use token, including React StrictMode remounts. After success, `onSuccess`
+is invoked by the Continue button; there is no delayed automatic redirect. The
+component uses its provider client or standalone `apiUrl`/`publishableKey`, and
+resend errors no longer appear as successful email delivery.
+
+
+### Provider request budget
+
+With the updated API, authenticated hydration uses one session request containing
+the safe profile; older APIs fall back to `/v1/user`. A project provider with no
+stored credentials skips unauthenticated probes. Verification-required signup
+and successful signout no longer trigger failing profile/session reloads.
+Billing hooks under one provider share a client, allowing identical concurrent
+reads to be coalesced. No settled response cache is used for permissions or billing.
+
+
+### Compact forms, mobile surfaces and fonts
+
+`SignUp` defaults to email/password. Opt in to profile fields with `name` and
+`username` (`<SignUp name username />`). Use `AuthPage` or `Appearance` to scope a
+font: `theme={{ font: 'manrope' }}`. Presets include inherited, system, Inter,
+DM Sans/Space Grotesk, Manrope, Plus Jakarta Sans, editorial serif and developer
+mono. System/editorial/mono need no external font request. Custom self-hosted
+fonts use `theme={{ font: { body: 'My Sans, sans-serif', display: 'My Serif, serif' } }}`.
+Web-font presets load Google Fonts; self-host for stricter privacy/CSP needs.
+Auth forms remove their enclosing border, radius and shadow on small screens;
+billing and account card surfaces remain separate. Inputs retain visible boundaries.
+
+
+### Composable billing and settings
+
+`PlanCard` supports `variant` (outline by default, elevated or minimal), `locale`, `description`, `footer`, `renderPrice(plan)`, CTA
+labels, callbacks, scoped `theme`, `className` and `style`. Price displays now honor
+currency and minor-unit precision (including JPY); invoice totals stay separated
+by currency. Never trust a displayed price as payment authorization: checkout must
+use a server-validated plan/Paddle price.
+
+```tsx
+import { Appearance, PlanCard, SettingsSection, SettingsRow } from '@slyxup/ui';
+
+<Appearance design="outline" theme={{ font: 'manrope', accent: 'emerald' }}>
+  <PlanCard plan={plan} ctaLabel="Choose plan" onSelect={startCheckout}
+    description="For your growing workspace" footer={<a href="/terms">Terms</a>} />
+</Appearance>
+
+<SettingsSection title="Preferences" description="Make this workspace yours."
+  theme={{ font: 'system' }} footer={<button onClick={save}>Save preferences</button>}>
+  <SettingsRow title="Product updates" description="Receive occasional updates."
+    htmlFor="product-updates">
+    <input id="product-updates" type="checkbox" checked={updates}
+      onChange={event => setUpdates(event.target.checked)} />
+  </SettingsRow>
+</SettingsSection>
+```
+
+`SettingsSection` accepts title/description/footer/content slots, design, theme,
+className and style. `SettingsRow` accepts title, description, htmlFor, danger and
+any control as children. Your application owns persistence, pending/errors and
+confirmation for destructive changes. Use `UserProfile`, `CurrentPlanCard`,
+`InvoicesTable`, `BillingPortal` or granular hooks for connected account/billing
+flows; use these primitives to build your own layout without duplicate clients.

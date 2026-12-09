@@ -1,6 +1,6 @@
 # Integrating SlyxUp Auth and Billing
 
-This guide describes the published 3.0.0 SDK release. Install `@slyxup/core@3.0.0` for the headless TypeScript client or `@slyxup/ui@3.0.0` for the React components; both npm `latest` tags point to 3.0.0. There are no separate React, Next.js, Vue, Svelte, or CLI packages.
+This guide documents the SDK source in this release. Install `@slyxup/core` for the headless TypeScript client or `@slyxup/ui` for React components. Verify the npm version before upgrading; Worker deployment and SDK publication are separate. There are no separate React, Next.js, Vue, Svelte, or CLI packages.
 
 ## Choose your session transport first
 
@@ -24,9 +24,9 @@ The two services are separate:
 
 1. Create a project using the existing management API or operator UI.
 2. Create a publishable key for that project. Save a secret key only if you need server-side administration.
-3. Register your frontend domain. For custom production domains, the project must be live. Explicitly configure allowed origins on self-hosted services; CORS is not user authorization.
+3. Register your frontend domain. Explicitly configure allowed origins on self-hosted services; CORS is not user authorization.
 4. Configure email delivery and verify a test account. Password sign-in requires email verification.
-5. For billing, create a plan mapped to a real Paddle price in the same Paddle environment as the billing service. The checked-in billing configuration uses **sandbox**.
+5. For billing, create a plan mapped to a real Paddle price in the same Paddle environment as the billing service. The project environment selects Paddle Sandbox (`test`) or Production (`live`).
 
 There is no shipped `slyxup` CLI binary in these SDK package manifests. Do not use invented commands such as `slyxup keys create`. `manageApi(apiUrl, developerSessionToken)` exposes project/key/domain management; obtain that token through the platform's sign-in flow, not a project user's session.
 
@@ -229,3 +229,186 @@ There are no `createClient()`, `currentUser()` or `slyxup.billing.plans.list()` 
 | CORS fails | Exact allowed origin/domain and live project; neither a key nor a client-side test header bypasses origin checks |
 
 Do not paste tokens, cookies, reset links or secret keys into support logs. Report the endpoint, HTTP status, safe error code, package versions, and a redacted reproduction.
+
+
+## Read docs without JavaScript
+
+Every `/docs/:slug` page serves complete HTML to browsers, curl and agents. Append `.md`, use `?format=md`, or send `Accept: text/markdown` for Markdown. `/llms-full.txt` contains all guides and the full SDK README references; `/llms.txt` indexes individual pages. These files are generated during the web build from the actual React documentation and repository references.
+
+```bash
+curl -fsS https://stack.slyxup.com/docs/react.md
+curl -fsS https://stack.slyxup.com/llms-full.txt
+```
+
+## Verification links and browser warnings
+
+Production email verification and reset links use `EMAIL_LINK_URL=https://stack.slyxup.com`. This is separate from `HOSTED_AUTH_URL`, which currently controls registered OAuth callback URLs. The web Worker proxies only the four hosted verification/reset routes to Auth. Credentials are not forwarded, responses are not cached, and referrers are disabled.
+
+Opening a verification email does not consume the token: the user presses **Verify email**, which calls `POST /v1/verification/verify`. This prevents GET-only email link scanners from consuming it. A successful verification does not sign the user in; return to the application and sign in. Expired or already used tokens require a new email.
+
+Chrome's “Did you mean …?” message is a lookalike-domain warning, distinct from a malware verdict. Use a real branded hostname for browser-facing links. Do not tell users to disable protection. OAuth callback migration also requires registering the new exact callback URLs in Google/GitHub and keeping the start/callback cookie host consistent. Merely changing a Worker variable will break existing provider registrations.
+
+## Performance and rate limits
+
+Concurrent session/profile reads are shared within one SDK client until completion; completed responses are never cached. React loads session and profile concurrently. Mount one provider around the application. Keep client identity stable rather than creating clients in render loops.
+
+Auth dashboard GET/HEAD routes use read budgets, distinct from strict login and destructive-operation budgets. Billing reads—including refund history—use a read budget. A 429 includes `Retry-After` in seconds. Show that delay and let the user retry; never loop or automatically replay billing mutations. The current rate limiter is isolate-local with best-effort KV block sharing; it is not a globally atomic distributed limiter.
+
+## Editable UI designs
+
+Wrap auth/account/billing components in `Appearance` with `design="studio"`, `"outline"`, or `"soft"`. Set scoped `theme` values for light/dark mode, accent, font, radius and density. `SignIn`/`SignUp` support editable title, subtitle, logo, footer, className and style; `layout` supports centered, split and minimal. See the complete UI reference at `/docs/ui-kit.md` and preview designs at `/ui`.
+
+## Custom interfaces: use the headless SDK
+
+The UI kit is optional. Keep one client per browser application/project, and one
+client per incoming server request. Never share a mutable server SDK client across
+users. In React, construct clients outside render or with `useMemo`; recreating
+clients on every render discards in-flight deduplication and token state.
+
+```ts
+import { BillingClient, SlyxupClient } from '@slyxup/core';
+
+const auth = new SlyxupClient({
+  apiUrl: 'https://YOUR-AUTH-WORKER',
+  publishableKey: 'pk_YOUR_PROJECT',
+  tokenStorage: 'sessionStorage',
+});
+const billing = new BillingClient({
+  apiUrl: 'https://YOUR-BILLING-WORKER',
+  publishableKey: 'pk_YOUR_PROJECT',
+  getToken: () => auth.getToken(),
+});
+
+// Your form owns disabled/submitting/error states.
+const result = await auth.auth.signIn({ email, password });
+if ('challengeToken' in result) {
+  // Show your authenticator/recovery form. Do not treat this as signed in.
+  await auth.auth.completeSignIn({ challengeToken: result.challengeToken, code });
+}
+const session = await auth.sessions.get();
+const user = session.profile ?? (await auth.users.me()).user;
+const subscriptions = await billing.listSubscriptions();
+```
+
+Keep network failures, invalid credentials, email-not-verified, rate limits and
+2FA challenges as distinct UI states. Render errors until a new attempt; do not
+silently clear a failed request and claim success. Never log passwords, session
+credentials, reset tokens or full verification URLs. After successful signout,
+clear user-specific application state. If revocation fails, offer retry instead
+of claiming that the remote session has ended.
+
+### Signup, verification and password reset
+
+1. Submit email/password through `auth.auth.signUp`. Name/username are optional.
+2. Show a generic check-your-email state. A verification-required signup is not
+   an authenticated session and does not need immediate profile polling.
+3. Send users through the hosted confirmation page, or render
+   `<EmailVerification token={token} />` in your own UI. A token-bearing component
+   requires an explicit Verify click. Do not consume tokens during page rendering.
+4. Resend using the same project-scoped client. Rate limits and network failures
+   must remain errors, while the service's generic response protects account existence.
+5. Forgot/reset forms also use the same project client. Clear token-bearing URLs
+   from browser history when appropriate, use `Referrer-Policy: no-referrer`, and
+   avoid analytics/third-party scripts on pages containing secret tokens.
+
+`EMAIL_LINK_URL` controls hosted email links independently of OAuth callbacks.
+The managed deployment uses `https://stack.slyxup.com` for new email links. Existing
+links and OAuth provider callback registrations are separate rollout concerns.
+Changing link branding cannot guarantee that Chrome will never show a reputation
+or lookalike warning for every consumer hostname.
+
+### Browser storage versus HttpOnly cookies
+
+`sessionStorage` survives reloads in that tab and is accessible to JavaScript.
+Memory storage is lost on reload. Neither is an HttpOnly cookie. For an HttpOnly
+integration, route sign-in/refresh/logout through your own application's server:
+
+- Store access and refresh credentials in separate Secure, HttpOnly cookies with
+  explicit expiry and SameSite appropriate to your app. Prefer host-only cookies.
+- Validate the session server-side for protected data; cookie presence alone is
+  not validation. Enforce project and resource ownership on every protected route.
+- Rotate both credentials from a successful refresh response; never keep using the
+  old refresh token. Serialize concurrent refreshes for the same browser session.
+- Protect cookie-authenticated mutations with CSRF/origin validation. Do not use a
+  GET endpoint to perform state changes.
+- On logout revoke the session, then expire both application cookies. The auth
+  service cannot delete cookies belonging to your application's unrelated host.
+- Forward only needed credentials, not all incoming cookies/headers. Never place
+  `sk_` credentials into JavaScript, localStorage or a public build variable.
+
+### Billing with your own components
+
+Use `BillingClient` for data and actions and render your own states, or combine
+`usePlans`, `useSubscription`, `useInvoices` and `useCheckout` with your own React
+components under one provider. Preserve the server-selected project/environment
+and plan identifiers. Do not accept a price, account owner or paid status from an
+untrusted client as authorization. Webhook-confirmed state is authoritative;
+a successful redirect alone is not proof that payment settled.
+
+For a faster initial screen, fetch only the active panel. Load invoices when the
+invoice panel opens, not during every auth bootstrap. Reuse the provider's billing
+client so identical concurrent GETs share work. Fetch after mutations to display
+fresh state; there is no long-lived permission/subscription cache in the SDK.
+
+## Test/live lifecycle and keys
+
+An environment switch changes the existing project's behavior. It does **not**
+create a new project, migrate users or give staging its own database. Existing
+publishable/secret key values are preserved and their metadata switches atomically
+with the project. Revoke a key explicitly when you intend to invalidate it.
+Previously deleted keys cannot be recovered from their hashes; create replacements.
+
+Before going live, confirm production Paddle credentials, approved checkout origin,
+webhook destination, live price mappings and domain allowlists. For independently
+isolated development and production, create separate projects and use different
+keys. Do not toggle a shared production project as part of an automated test.
+
+## Performance debugging: measure the whole flow
+
+Use browser Network timing to separate DNS/TLS, CORS preflight, API latency and
+extra application requests. A curl call and a React provider bootstrap are not the
+same workload. Compare the same endpoint, project, credential and payload.
+
+Expected updated-provider request budget:
+
+| Scenario | Auth HTTP requests |
+| --- | --- |
+| Project provider, no stored credentials | 0 |
+| Signed-in hydration, new API | 1 session request with safe profile |
+| Password sign-in without 2FA | 1 sign-in + 1 session request |
+| Verification-required signup | 1 signup; no speculative profile reload |
+| Signout | 1 revoke request; local provider state clears on success |
+
+Older APIs may require the profile fallback. Refresh, 2FA and genuine CSRF recovery
+add required requests. Permissions/2FA 403 responses do not trigger a CSRF probe.
+In-flight deduplication is scoped to a client and token, never across users or
+settled results. Do not trade fresh authorization checks for a claimed speedup.
+
+## UI composition and accessibility
+
+Use `AuthPage` with Canvas, Atelier or Terminal, and put your form in `children`.
+Every heading, brand block, illustration and footer is replaceable. Use scoped
+`Appearance` or component `theme` props instead of changing a global theme while
+multiple branded widgets are visible. Prefer system/self-hosted fonts when you
+need predictable loading or no third-party font requests.
+
+Mobile auth forms are borderless; inputs keep clear boundaries and touch targets.
+Signup defaults to email/password; use `<SignUp name username />` to collect more
+profile data. Labels must remain associated with unique control IDs. Keep keyboard
+focus visible, announce errors, and avoid disabling all navigation during a request.
+Use `SettingsSection`/`SettingsRow` for composable settings, and PlanCard slots for
+billing presentation. Full props and exported types are included in the UI docs.
+
+## Documentation coverage and troubleshooting
+
+- `/docs/core-sdk.md`: core README plus every generated declaration file.
+- `/docs/ui-kit.md`: UI README plus every component/hook/theme declaration.
+- `/docs/integration-guide.md`: integration, session, custom UI and deployment recipes.
+- `/docs/self-hosting.md`: environment bindings, local setup and CI secrets.
+- `/llms-full.txt`: complete generated corpus, readable without JavaScript.
+
+Type declarations describe the shipped surface; recipes explain its use. If a
+runtime response disagrees with these contracts, report the endpoint, installed
+package version, sanitized error and minimal reproduction. Do not publish tokens
+or account data in an issue. Security controls reduce risk; tests and a clean audit
+are not a guarantee that the platform cannot be compromised.

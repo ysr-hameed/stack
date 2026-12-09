@@ -21,7 +21,7 @@ describe('per-endpoint rate limiting (Week 1 Day 3)', () => {
     expect(resolveEndpoint('POST', '/v1/auth/sign-up')).toBe('auth:sign-up');
     expect(resolveEndpoint('POST', '/v1/auth/sign-in/2fa')).toBe('auth:2fa-complete');
     expect(resolveEndpoint('POST', '/v1/oauth/exchange')).toBe('auth:oauth-exchange');
-    expect(resolveEndpoint('GET', '/v1/session')).toBe('session:list');
+    expect(resolveEndpoint('GET', '/v1/session')).toBe('session:get');
     expect(resolveEndpoint('POST', '/v1/projects')).toBe('project:create');
     expect(resolveEndpoint('GET', '/v1/admin/users')).toBe('admin:read');
     expect(resolveEndpoint('GET', '/v1/unknown-thing')).toBe('default');
@@ -68,4 +68,12 @@ describe('per-endpoint rate limiting (Week 1 Day 3)', () => {
     expect(r.allowed).toBe(false);
     expect(r.endpoint).toBe('auth:sign-up');
   });
+});
+
+it('keeps dashboard navigation out of write and login budgets', () => {
+  for (const path of ['/v1/projects', '/v1/projects/p/users', '/v1/projects/p/domains', '/v1/keys', '/v1/developers/me', '/v1/audit']) {
+    expect(resolveEndpoint('GET', path)).toBe('admin:read');
+  }
+  expect(resolveEndpoint('GET', '/v1/user')).toBe('session:get');
+  expect(resolveEndpoint('POST', '/v1/projects')).toBe('project:create');
 });

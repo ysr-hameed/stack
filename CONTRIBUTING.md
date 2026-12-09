@@ -1,119 +1,56 @@
 # Contributing to SlyxUp Stack
 
-> `slyxup.com/stack/` — CF Workers + D1, domain-based. Root `slyxup.com/` has no git.
+Thanks for helping make auth integrations easier to build and maintain. The current
+repository is [ysr-hameed/stack](https://github.com/ysr-hameed/stack).
 
-## 1. Modern Workflow (Strict)
+## Before changing code
 
-### Branching (GitFlow-lite + Conventional)
+Read `AGENTS.md`, `TECH_STACK.md`, `DRIZZLE_GUIDE.md` and `ENV_GUIDE.md`.
+Use a focused branch and preserve unrelated work. The dependency order is schema,
+API, core SDK, UI SDK, Worker plumbing, website/docs, then CI/release. Run typecheck
+and build at each phase. Keep billing storage and logic inside the billing service.
 
-- `main` — always deployable, protected (no direct push)
-- `feat/<domain>-<short>` — e.g., `feat/auth-schema-d1`, `feat/ui-signin`
-- `fix/<scope>` — bugfix
-- `chore/<scope>` — tooling
-- `drizzle/<table>` — schema changes
+## Develop and verify
 
-PR → `main` must pass: `typecheck → lint → test → build` (see `.github/workflows/ci.yml`).
+Install using `pnpm install --frozen-lockfile`. Use local D1 and your own local
+secrets as described in the environment guide. Never run migrations against a
+shared remote database merely to test a contribution. Schema changes require a
+migration and local/remote verification before release; the deployment operator
+coordinates remote application.
 
-### Commits — Conventional + Commitlint (enforced via Husky)
-
-```
-feat(auth): add D1 users table with drizzle sqliteTable
-fix(core): handle 100 param batch limit
-chore(ci): add biome + commitlint
-docs(drizzle): add generate/migrate guide
-drizzle(auth): add sessions table, run generate + migrate local+remote
-```
-
-Types: `feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|deps|drizzle`
-Husky runs `commitlint --edit` on commit-msg + `lint-staged` (biome) on pre-commit.
-
-### Versioning
-
-- `0.1.0` → `0.2.0` … `1.0.0` after stable (see PLAN.md §28)
-- Changesets: `pnpm changeset` → `.changeset/*.md` → `pnpm changeset version` bumps `packages/*` without forcing unrelated
-- Publish: `pnpm changeset publish` (via `release.yml`)
-
-## 0. Dev-First Rule — Pehle Dev, Phir Prod (tumhara flow)
-
-> **Hamesha dev me banao, local verify karo, jab 100% sahi lage tab hi `main` pe push karo. `main` = prod.**
-
-1. **Dev branch:** `git checkout -b feat/xxx` (main se, direct main pe coding nahi)
-2. **Local verify mandatory before push to main:**
-   ```bash
-   pnpm typecheck && pnpm lint && pnpm build # 7/7 green
-   pnpm cf:typegen
-    pnpm --filter auth db:generate && pnpm --filter auth db:migrate:local
-    npx wrangler deploy --dry-run --config auth/wrangler.com-workers-dev.jsonc
-   pnpm --filter @slyxup/core exec npm publish --dry-run --access public
-   ```
-3. **SDK version:** Agar `packages/*` change kiya to `pnpm changeset` se `.changeset/*.md` banao, warna version bump nahi hoga (verified: no changeset → release success but no new npm version).
-4. **Push to main only after verify:** `git push origin feat/xxx` → `gh pr create` → CI green → `gh pr merge` → `main` push se hi `release.yml` (npm publish) + `deploy.yml` (wrangler deploy) trigger hoga. Local + prod dono me changes tabhi jayenge.
-5. **Check prod:** `gh run list`, `npm view @slyxup/core version`, the deployed `/v1/health` endpoints, and `wrangler d1 execute --remote` with the active config.
-
-## 2. Before You Code — Planning Required
-
-1. Read `AGENTS.md` (build order db→api→core→ui→workers→docs→release)
-2. Read `TECH_STACK.md` (D1 limits), `DRIZZLE_GUIDE.md`, `ENV_GUIDE.md`
-3. Check `LIMITATIONS.md` — don't build Dashboard/Orgs; keep billing in `billing` only
-4. Create issue → discuss → `feat/` branch → plan task list in PR description
-5. Do NOT generate entire repo — one phase per PR
-
-## 3. Drizzle + D1 — Proper Workflow (Critical)
-
-Every schema change in `auth/src/lib/schema.ts`:
-
-```bash
-pnpm --filter auth db:generate
-pnpm --filter auth db:migrate:local   # test local D1
-pnpm --filter auth db:migrate:remote  # only after local passes
+```sh
+pnpm lint
 pnpm typecheck
-git add src/lib/schema.ts migrations/
-git commit -m "drizzle(auth): add <table>, generate + migrate local+remote"
+pnpm build
+pnpm test
+pnpm test:runtime
 ```
 
-Commit both schema + `migrations/*.sql` + `_journal.json`. Use `sqliteTable`, `integer({mode:'boolean'})`, `text({mode:'json'})`, batch `floor(100/cols)`.
+For behavior changes, add a regression test for the user-visible failure. For UI
+changes, attach desktop/mobile screenshots and check keyboard navigation, focus,
+loading, errors and empty states. Use mock accounts for screenshots and never
+capture live credentials. Public SDK changes require a package README update and
+a changeset when preparing a published release.
 
-See `DRIZZLE_GUIDE.md` for full.
+## Open a pull request
 
-## 4. Env — Dev/Prod Parity
+Explain the problem, resulting behavior and checks you ran. Link the relevant
+issue, if one exists. Keep generated migration SQL with its schema change. Include
+any deployment ordering or compatibility concern. Start large changes as draft
+pull requests so their scope can be reviewed before release.
 
-- `wrangler.jsonc` `vars` = same dev/prod, committed
-- `.dev.vars` = local secrets, gitignored, copy from `.env.example`
-- Prod secrets = `wrangler secret put SESSION_SECRET` — never commit
-- D1/KV IDs in `wrangler.jsonc` via `wrangler d1 create`
+Use conventional commits (`fix:`, `feat:`, `docs:`). Do not commit generated build
+output, local tokens or `.dev.vars`. Never weaken auth checks, erase production
+data or bypass failing tests to get CI green.
 
-See `ENV_GUIDE.md`.
+## Report a bug
 
-## 5. Lint / Type / Test (modern)
+Include package versions, runtime/framework, the affected endpoint or component,
+expected behavior and a minimal reproduction. Redact tokens, cookies, keys, email
+addresses and personal data from logs. Security reports follow `SECURITY.md`.
 
-```bash
-pnpm lint          # biome lint .
-pnpm format        # biome format . --write
-pnpm typecheck     # tsc --noEmit (turbo)
-pnpm build         # turbo build
-pnpm test          # turbo test (vitest)
-```
+## Release ownership
 
-Husky pre-commit runs `lint-staged` (biome check). Fix before push.
-
-## 6. Workers best practices
-
-- `env.DB` via param, `crypto.randomUUID()`, `prepare().bind().all()`, `ctx.waitUntil()`, streaming, `wrangler types`
-- `compatibility_date` + `nodejs_compat` always
-- See `TECH_STACK.md` + `workers-best-practices` skill
-
-## 7. PR Checklist (enforced in `pull_request_template.md`)
-
-- [ ] Read `AGENTS.md` + relevant guide
-- [ ] Schema changed? `db:generate` + `migrate:local` + `migrate:remote` done?
-- [ ] `pnpm typecheck` + `lint` + `build` pass?
-- [ ] `wrangler types` run?
-- [ ] Package and active Wrangler config names are correct?
-- [ ] No new Dashboard/Orgs scope? Billing changes remain in `billing`?
-- [ ] Conventional commit?
-
-## 8. AI Agent — Extra
-
-AI must keep commits small, per-phase. Each commit should be reviewable in <100 lines. Use `gh` for PR: `gh pr create --fill`.
-
-Never take anything lightly — everything must be `pnpm` modern, CF-only, no Docker/Postgres.
+A merge to main can deploy the services once CI is configured. Publishing SDKs is
+separate and manual. Maintainers review version changes and UI previews before
+publication. Contributors do not need npm or Cloudflare production tokens.

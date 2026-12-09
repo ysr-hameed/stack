@@ -30,17 +30,41 @@ import { DEFAULT_AUTH_API_URL, normalizeApiUrl } from './urls.js';
 
 /** Minimal cookie jar so the SDK works in Node/SSR (browsers manage cookies natively). */
 function createCookieJar() {
-  let jar: string | undefined;
+  const cookies = new Map<string, string>();
   return {
     capture(res: Response) {
-      const setCookie = res.headers.get('set-cookie');
-      if (setCookie) jar = setCookie.split(';')[0]?.trim();
+      const values =
+        typeof res.headers.getSetCookie === 'function'
+          ? res.headers.getSetCookie()
+          : (res.headers.get('set-cookie')?.split(/,(?=\s*[^;,=\s]+=)/) ?? []);
+      for (const value of values) {
+        const [pair, ...attributes] = value.split(';');
+        const separator = pair?.indexOf('=') ?? -1;
+        if (!pair || separator < 1) continue;
+        const name = pair.slice(0, separator).trim();
+        const content = pair.slice(separator + 1).trim();
+        const maxAge = attributes.find((item) => /^\s*max-age=/i.test(item));
+        const expires = attributes.find((item) => /^\s*expires=/i.test(item));
+        const expired = maxAge
+          ? Number(maxAge.split('=')[1]) <= 0
+          : expires
+            ? Date.parse(expires.slice(expires.indexOf('=') + 1)) <= Date.now()
+            : false;
+        if (expired || !content) cookies.delete(name);
+        else cookies.set(name, content);
+      }
     },
     header(): Record<string, string> {
-      return jar ? { Cookie: jar } : {};
+      return cookies.size
+        ? {
+            Cookie: [...cookies]
+              .map(([name, value]) => `${name}=${value}`)
+              .join('; '),
+          }
+        : {};
     },
     clear() {
-      jar = undefined;
+      cookies.clear();
     },
   };
 }
@@ -377,7 +401,9 @@ export class SlyxupClient {
       }
 
       const headers = new Headers({
-        'Content-Type': 'application/json',
+        ...(init.body !== undefined
+          ? { 'Content-Type': 'application/json' }
+          : {}),
         ...authHeaders,
       });
       new Headers(init.headers).forEach((value, key) =>
@@ -400,18 +426,31 @@ export class SlyxupClient {
       }
     ): Promise<Result<T>> => {
       let res: Response;
+      let parsedBody: unknown;
       try {
         res = await doFetch(path, init, csrfToken);
-        // First mutation without a token → fetch one via health, retry once.
-        if (res.status === 403 && !csrfToken) {
-          try {
-            const probe = await doFetch('/v1/health', {});
-            const fresh = probe.headers.get('X-CSRF-Token');
+        // Retry only a confirmed CSRF failure, never permission or 2FA errors.
+        if (res.status === 403) {
+          parsedBody = await res.json().catch(() => null);
+          if (
+            parsedBody &&
+            typeof parsedBody === 'object' &&
+            'error' in parsedBody &&
+            parsedBody.error === 'CSRF_TOKEN_INVALID'
+          ) {
+            jar.capture(res);
+            let fresh = res.headers.get('X-CSRF-Token');
+            if (!fresh) {
+              const probe = await doFetch('/v1/health', {});
+              jar.capture(probe);
+              fresh = probe.headers.get('X-CSRF-Token');
+            }
             if (fresh) {
               csrfToken = fresh;
               res = await doFetch(path, init, csrfToken);
+              parsedBody = undefined;
             }
-          } catch {}
+          }
         }
       } catch {
         throw new NetworkError();
@@ -420,9 +459,11 @@ export class SlyxupClient {
       const freshToken = res.headers.get('X-CSRF-Token');
       if (freshToken) csrfToken = freshToken;
 
-      const body: unknown = await res
-        .json()
-        .catch(() => ({ ok: false, error: 'Invalid response' }));
+      const body: unknown =
+        parsedBody ??
+        (await res
+          .json()
+          .catch(() => ({ ok: false, error: 'Invalid response' })));
       const data =
         body && typeof body === 'object'
           ? body
@@ -434,6 +475,9 @@ export class SlyxupClient {
         // Never loops (retried flag) and never refreshes the refresh call itself.
         if (
           res.status === 401 &&
+          (storedRefresh ||
+            !this.publishableKey ||
+            this.publishableKey === 'pk_missing') &&
           !opts?.retried &&
           !path.startsWith('/v1/auth/refresh') &&
           !path.startsWith('/v1/auth/sign-')
@@ -613,7 +657,9 @@ export class SlyxupClient {
         return res;
       },
       signOut: async () => {
-        const res = await post<{ ok: true }>('/v1/auth/sign-out');
+        const res = await post<{ ok: true }>('/v1/auth/sign-out', {
+          refreshToken: storedRefresh,
+        });
         persistToken(undefined);
         jar.clear();
         this.oauthCompletion = undefined;
@@ -657,9 +703,23 @@ export class SlyxupClient {
       },
     };
 
+    // Share only pending reads within this client and credential generation.
+    // Settled responses are never cached: revocation remains server-authoritative.
+    const pendingReads = new Map<string, Promise<unknown>>();
+    const readOnce = <T>(path: string): Promise<Result<T>> => {
+      const key = `${storedToken ?? ''}:${path}`;
+      const existing = pendingReads.get(key);
+      if (existing) return existing as Promise<Result<T>>;
+      const pending = requestInner<T>(path).finally(() => {
+        if (pendingReads.get(key) === pending) pendingReads.delete(key);
+      });
+      pendingReads.set(key, pending);
+      return pending;
+    };
+
     this.sessions = {
       get: async () => {
-        const res = await requestInner<SessionResponse>('/v1/session');
+        const res = await readOnce<SessionResponse>('/v1/session');
         if (!('session' in res)) throw new UnauthorizedError(res.error);
         return res;
       },
@@ -764,7 +824,7 @@ export class SlyxupClient {
 
     this.users = {
       me: async () => {
-        const res = await requestInner<UserResponse>('/v1/user');
+        const res = await readOnce<UserResponse>('/v1/user');
         if (!('user' in res)) throw new UnauthorizedError(res.error);
         return res;
       },

@@ -3,6 +3,7 @@ import {
   type ApiUser,
   signIn as apiSignIn,
   signOut as apiSignOut,
+  clearCredentials,
   currentUser,
   getToken,
 } from '../lib/api';
@@ -12,84 +13,92 @@ export interface SessionUser {
   email: string;
   name: string;
 }
-
 interface AuthState {
   user: SessionUser | null;
   ready: boolean;
+  error: string | null;
   login: (
     email: string,
     password: string
   ) => Promise<{ ok: boolean; error?: string }>;
-  logout: () => void;
+  logout: () => Promise<{ ok: boolean; error?: string }>;
   hydrate: () => Promise<void>;
 }
-
-const KEY = 'slyxup_admin_user';
-
-function load(): SessionUser | null {
-  try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as SessionUser) : null;
-  } catch {
-    return null;
-  }
+function sessionUser(user: ApiUser | undefined): SessionUser | null {
+  if (!user?.id || !user.email) return null;
+  return {
+    id: user.id,
+    email: user.email,
+    name:
+      [user.firstName, user.lastName].filter(Boolean).join(' ').trim() ||
+      user.name ||
+      user.email,
+  };
 }
-
-function displayName(u: ApiUser | null, fallback: string): string {
-  const full = [u?.firstName, u?.lastName].filter(Boolean).join(' ').trim();
-  return full || u?.name || fallback;
-}
-
+// A request that began before a login/logout must not replace the newer state.
+let revision = 0;
+let hydration: Promise<void> | null = null;
 export const useAuth = create<AuthState>((set) => ({
   user: null,
   ready: false,
-
-  hydrate: async () => {
-    const cached = load();
-    if (cached && getToken()) {
-      set({ user: cached, ready: true });
-      return;
-    }
-    if (!getToken()) {
-      localStorage.removeItem(KEY);
-      set({ user: null, ready: true });
-      return;
-    }
-    const me = await currentUser();
-    if (me.ok && me.data.user) {
-      const email = me.data.user.email || 'me';
-      const u: SessionUser = {
-        id: me.data.user.id || 'me',
-        email,
-        name: displayName(me.data.user, email),
-      };
-      localStorage.setItem(KEY, JSON.stringify(u));
-      set({ user: u, ready: true });
-    } else {
-      apiSignOut();
-      localStorage.removeItem(KEY);
-      set({ user: null, ready: true });
-    }
+  error: null,
+  hydrate: () => {
+    if (hydration) return hydration;
+    const started = revision;
+    set({ ready: false, error: null });
+    hydration = (async () => {
+      // Identity is always checked with the server, never trusted from cached JSON.
+      localStorage.removeItem('slyxup_admin_user');
+      if (!getToken()) {
+        set({ user: null, ready: true });
+        return;
+      }
+      const me = await currentUser();
+      if (started !== revision) return;
+      if (me.ok) {
+        const user = sessionUser(me.data.user);
+        set({
+          user,
+          ready: true,
+          error: user
+            ? null
+            : 'The server returned an incomplete account. Please sign in again.',
+        });
+      } else if (me.status === 401) {
+        clearCredentials();
+        set({ user: null, ready: true, error: null });
+      } else {
+        // Preserve credentials on network/server errors so retry can recover.
+        set({ user: null, ready: true, error: me.error });
+      }
+    })().finally(() => {
+      hydration = null;
+    });
+    return hydration;
   },
-
   login: async (email, password) => {
-    const r = await apiSignIn(email.trim(), password);
-    if (!r.ok) return { ok: false, error: r.error };
+    const started = ++revision;
+    const result = await apiSignIn(email.trim(), password);
+    if (!result.ok) return result;
     const me = await currentUser();
-    const raw = me.ok ? me.data.user : null;
-    const u: SessionUser = {
-      id: raw?.id || 'me',
-      email: raw?.email || email.trim(),
-      name: raw ? displayName(raw, email.trim()) : email.trim(),
-    };
-    localStorage.setItem(KEY, JSON.stringify(u));
-    set({ user: u, ready: true });
+    if (started !== revision)
+      return { ok: false, error: 'Sign-in was superseded. Please try again.' };
+    if (!me.ok) return { ok: false, error: me.error };
+    const user = sessionUser(me.data.user);
+    if (!user)
+      return {
+        ok: false,
+        error: 'Unable to verify your account. Please retry.',
+      };
+    set({ user, ready: true, error: null });
     return { ok: true };
   },
-
-  logout: () => {
-    apiSignOut();
-    localStorage.removeItem(KEY);
-    set({ user: null });
+  logout: async () => {
+    ++revision;
+    const result = await apiSignOut();
+    if (!result.ok) return result;
+    localStorage.removeItem('slyxup_admin_user');
+    set({ user: null, ready: true, error: null });
+    return { ok: true };
   },
 }));

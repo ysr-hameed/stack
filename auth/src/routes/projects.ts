@@ -247,11 +247,16 @@ projects.post('/:id/go-live', async (c) => {
   const member = await ProjectService.isProjectMember(c.env, id, developerId);
   if (!member) return c.json({ ok: false, error: 'Forbidden' }, 403);
   const db = getDb(c.env);
-  await db
-    .update(projectsTable)
-    .set({ environment: 'live', updatedAt: new Date() })
-    .where(eq(projectsTable.id, id));
-  await db.delete(apiKeys).where(eq(apiKeys.projectId, id));
+  await db.batch([
+    db
+      .update(projectsTable)
+      .set({ environment: 'live', updatedAt: new Date() })
+      .where(eq(projectsTable.id, id)),
+    db
+      .update(apiKeys)
+      .set({ environment: 'live', updatedAt: new Date() })
+      .where(eq(apiKeys.projectId, id)),
+  ]);
   await c.env.KV.delete('cors_project_domains_v2');
   void writeAuditLog(
     c.env,
@@ -277,14 +282,19 @@ projects.patch(
     if (!member) return c.json({ ok: false, error: 'Forbidden' }, 403);
     const { environment } = c.req.valid('json');
     const db = getDb(c.env);
-    const updated = await db
-      .update(projectsTable)
-      .set({ environment, updatedAt: new Date() })
-      .where(eq(projectsTable.id, id))
-      .returning({ environment: projectsTable.environment })
-      .get();
+    const [updatedProjects] = await db.batch([
+      db
+        .update(projectsTable)
+        .set({ environment, updatedAt: new Date() })
+        .where(eq(projectsTable.id, id))
+        .returning({ environment: projectsTable.environment }),
+      db
+        .update(apiKeys)
+        .set({ environment, updatedAt: new Date() })
+        .where(eq(apiKeys.projectId, id)),
+    ]);
+    const updated = updatedProjects[0];
     if (!updated) return c.json({ ok: false, error: 'Not found' }, 404);
-    await db.delete(apiKeys).where(eq(apiKeys.projectId, id));
     await c.env.KV.delete('cors_project_domains_v2');
     void writeAuditLog(
       c.env,

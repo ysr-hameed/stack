@@ -43,9 +43,9 @@ export const RATE_LIMITS: Record<string, RateLimitConfig> = {
   'auth:oauth-exchange': { requests: 10, window: 60 },
 
   // Sessions
-  'session:get': { requests: 60, window: 60 },
+  'session:get': { requests: 180, window: 60 },
   'session:create': { requests: 10, window: 60 },
-  'session:list': { requests: 20, window: 60 },
+  'session:list': { requests: 120, window: 60 },
   'session:revoke': { requests: 10, window: 60 },
 
   // Users
@@ -63,7 +63,7 @@ export const RATE_LIMITS: Record<string, RateLimitConfig> = {
 
   // Admin / setup / verification
   'admin:write': { requests: 20, window: 60 },
-  'admin:read': { requests: 60, window: 60 },
+  'admin:read': { requests: 300, window: 60 },
   'verification:write': { requests: 10, window: 60 },
   'setup:write': { requests: 5, window: 300 },
 
@@ -113,6 +113,18 @@ export function resolveEndpoint(method: string, path: string): string {
     return path.includes('/callback/')
       ? 'auth:oauth-callback'
       : 'auth:oauth-start';
+  }
+  // Session checks and profile reads must not consume mutation/list budgets.
+  if (m === 'GET' || m === 'HEAD') {
+    if (
+      path === '/v1/session' ||
+      path === '/v1/auth/session' ||
+      path === '/v1/user'
+    )
+      return 'session:get';
+    if (/^\/v1\/(projects|keys|developers|audit)(\/|$)/.test(path))
+      return 'admin:read';
+    if (path.startsWith('/v1/user/')) return 'session:list';
   }
   // Sessions
   if (path === '/v1/session' || path === '/v1/sessions') {

@@ -20,7 +20,12 @@ const RESET_TTL_MS = 1000 * 60 * 60; // 1h for reset
 type Env = Record<string, string | undefined>;
 
 function authBase(env: Env): string {
-  return (env.HOSTED_AUTH_URL ?? env.APP_URL ?? '').replace(/\/$/, '');
+  return (
+    env.EMAIL_LINK_URL ??
+    env.HOSTED_AUTH_URL ??
+    env.APP_URL ??
+    ''
+  ).replace(/\/$/, '');
 }
 
 /** Send the verify-email email (confirm page is hosted on this worker). */

@@ -18,7 +18,7 @@ export const BILLING_RATE_LIMITS: Record<string, RateLimitConfig> = {
   'billing:subscribe': { requests: 10, window: 60 },
   'billing:cancel-subscription': { requests: 5, window: 300 },
   'billing:refund': { requests: 3, window: 300 },
-  'billing:read': { requests: 60, window: 60 },
+  'billing:read': { requests: 300, window: 60 },
   'webhook:paddle': { requests: 1000, window: 60 },
   default: { requests: 20, window: 60 },
 };
@@ -26,6 +26,7 @@ export const BILLING_RATE_LIMITS: Record<string, RateLimitConfig> = {
 export function resolveBillingEndpoint(method: string, path: string): string {
   const m = method.toUpperCase();
   if (path.startsWith('/v1/webhooks/')) return 'webhook:paddle';
+  if (m === 'GET' || m === 'HEAD') return 'billing:read';
   if (path.includes('refund')) return 'billing:refund';
   if (path.includes('cancel')) return 'billing:cancel-subscription';
   if (path.includes('checkout') || path.includes('subscri')) {
@@ -102,8 +103,7 @@ export async function checkBillingRateLimit(
   endpoint: string,
   ip: string
 ): Promise<RateLimitResult & { endpoint: string }> {
-  const config =
-    BILLING_RATE_LIMITS[endpoint] ?? BILLING_RATE_LIMITS.default;
+  const config = BILLING_RATE_LIMITS[endpoint] ?? BILLING_RATE_LIMITS.default;
   const r = await checkBucket(
     kv,
     `${endpoint}:${ip}`,

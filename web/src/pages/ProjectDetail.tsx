@@ -17,8 +17,19 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
-import { type ComponentType, useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  type ComponentType,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { CodeBlock } from '../components/CodeBlock';
 import {
   Alert,
@@ -59,6 +70,7 @@ import {
   deleteProject,
   deleteProjectUser,
   getBillingStats,
+  getProject,
   getProjectUser,
   getSubscription,
   listAdminPlans,
@@ -69,7 +81,6 @@ import {
   listKeys,
   listProjectUserSessions,
   listProjectUsers,
-  listProjects,
   removeDomain,
   resumeSubscription,
   revokeKey,
@@ -108,8 +119,22 @@ const TABS: Array<{
 
 export default function ProjectDetail() {
   const { id } = useParams();
+  return <ProjectDetailContent key={id} />;
+}
+
+function ProjectDetailContent() {
+  const { id } = useParams();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>('overview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const tab: Tab =
+    TABS.find((item) => item.k === requestedTab)?.k ?? 'overview';
+  const setTab = (next: Tab) => {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'overview') params.delete('tab');
+    else params.set('tab', next);
+    setSearchParams(params);
+  };
   const [project, setProject] = useState<Project | null>(null);
   const [missing, setMissing] = useState(false);
 
@@ -174,17 +199,20 @@ export default function ProjectDetail() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const usersRequest = useRef(0);
   const loadUsers = useCallback(
     async (
       pid: string,
       opts?: { query?: string; offset?: number; append?: boolean }
     ) => {
+      const requestId = ++usersRequest.current;
       setUsersBusy(true);
       const r = await listProjectUsers(pid, {
         q: opts?.query || undefined,
         limit: 20,
         offset: opts?.offset ?? 0,
       });
+      if (requestId !== usersRequest.current) return;
       setUsersBusy(false);
       if (!r.ok) {
         setError(r.error);
@@ -291,7 +319,7 @@ export default function ProjectDetail() {
       return;
     }
     setPlanEditor({ open: false, editing: null });
-    await Promise.all([loadAdminPlans(id), void loadPlans(id)]);
+    await Promise.all([loadAdminPlans(id), loadPlans(id)]);
   };
 
   const deactivatePlan = async (p: BillingPlan) => {
@@ -310,7 +338,7 @@ export default function ProjectDetail() {
       setError(r.error);
       return;
     }
-    await Promise.all([loadAdminPlans(id), void loadPlans(id)]);
+    await Promise.all([loadAdminPlans(id), loadPlans(id)]);
   };
 
   const loadAudit = useCallback(async (pid: string) => {
@@ -352,12 +380,13 @@ export default function ProjectDetail() {
 
   useEffect(() => {
     if (!id) return;
-    listProjects().then((r) => {
+    getProject(id).then((r) => {
       if (!r.ok) {
+        if (r.status === 404) setMissing(true);
         setError(r.error);
         return;
       }
-      const found = r.data.projects.find((p) => p.id === id);
+      const found = r.data.project;
       if (!found) {
         setMissing(true);
         return;
@@ -624,7 +653,11 @@ export default function ProjectDetail() {
   const goLive = async () => {
     if (!id) return;
     const nextEnvironment = project?.environment === 'live' ? 'test' : 'live';
-    if (!confirm(`Switch this project to ${nextEnvironment} environment?`))
+    if (
+      !confirm(
+        `Switch this project to ${nextEnvironment}? Existing keys and users are preserved. Billing will use ${nextEnvironment === 'live' ? 'production' : 'sandbox'} configuration.`
+      )
+    )
       return;
     const r = await setProjectEnvironment(id, nextEnvironment);
     if (!r.ok) {
@@ -633,7 +666,13 @@ export default function ProjectDetail() {
     }
     setProject({ ...project, environment: r.data.environment });
     setError(null);
-    void loadPlans(id);
+    const refreshedKeys = await listKeys(id);
+    if (refreshedKeys.ok) setKeys(refreshedKeys.data.keys);
+    await Promise.all([
+      loadPlans(id),
+      loadAdminPlans(id),
+      loadSubscription(id),
+    ]);
   };
 
   const syncPlan = async (plan: BillingPlan) => {

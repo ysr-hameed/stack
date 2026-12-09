@@ -413,6 +413,17 @@ auth.get('/session', async (c) => {
   if (!token) return c.json({ ok: false, error: 'No session' }, 401);
   const data = await AuthService.getSession(c.env, token, requestMeta(c));
   if (!data) return c.json({ ok: false, error: 'Invalid session' }, 401);
+  const projectId = await resolveProjectId(c);
+  if (
+    projectId === 'INVALID' ||
+    (projectId && projectId !== data.session.projectId)
+  ) {
+    return c.json(
+      { ok: false, error: 'Session does not belong to this project' },
+      403
+    );
+  }
+  c.header('Cache-Control', 'no-store');
   return c.json({
     ok: true,
     user: {

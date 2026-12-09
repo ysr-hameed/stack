@@ -144,8 +144,9 @@ export function DocBody({ slug }: { slug: string }) {
           </p>
           <h3 id="session">Session</h3>
           <p>
-            32-byte random token + 7-day expiry in HttpOnly cookies (and
-            optional Bearer). Revoke one and that device is out. Full detail in{' '}
+            32-byte access token with a 24-hour lifetime and a paired 7-day
+            refresh token. Platform login uses host-only cookies; project SDKs
+            use Bearer tokens. Revoke one and that device is out. Full detail in{' '}
             <b>Sessions</b>.
           </p>
           <h3 id="key">API key</h3>
@@ -478,7 +479,9 @@ export function DocBody({ slug }: { slug: string }) {
               <code className="inline">
                 GET /v1/verification/confirm?token=…
               </code>{' '}
-              confirms from the email link.
+              renders a confirmation button without consuming the token.
+              Pressing it sends a POST; mail scanners opening the link cannot
+              consume it.
             </li>
             <li>
               <code className="inline">POST /v1/verification/verify</code>{' '}
@@ -517,12 +520,14 @@ export function DocBody({ slug }: { slug: string }) {
         <>
           <h2 id="transport">Cookies + Bearer</h2>
           <p>
-            Every sign-in mints a 32-byte token with <b>7-day expiry</b>,
-            delivered as <code className="inline">slyxup_session</code> plus
-            host-only <code className="inline">__Host-slyxup_session</code>{' '}
-            (preferred — can't leak across subdomains). SDKs may also send{' '}
-            <code className="inline">Authorization: Bearer</code>, which wins.
-            All <code className="inline">HttpOnly, Secure, SameSite=Lax</code>.
+            Sign-in returns a 24-hour access token and a paired 7-day refresh
+            token. Platform login also sets host-only HttpOnly, Secure,
+            SameSite=Lax cookies. Project SDKs keep Bearer tokens in memory, or
+            in sessionStorage when explicitly enabled. Those browser tokens are
+            readable by JavaScript. Server-rendered apps should own their
+            HttpOnly cookies and create one SDK client per request. Active
+            sessions can slide within their refresh lifetime; revocation is
+            checked against the database.
           </p>
           <div className="space-y-2">
             <Endpoint
@@ -666,7 +671,9 @@ export function DocBody({ slug }: { slug: string }) {
             Prefix encodes trust: <code className="inline">pk_…</code> is
             publishable and <code className="inline">sk_…</code> is secret.
             Test/live behavior comes from the project environment, not the key
-            string.
+            string. Switching mode preserves key values; revoke explicitly when
+            you want to invalidate a key. Use separate projects for isolated
+            data.
           </p>
           <table>
             <thead>
@@ -1095,8 +1102,10 @@ export function DocBody({ slug }: { slug: string }) {
           <h2 id="model">Security model</h2>
           <ul>
             <li>
-              <b>Sessions</b> live in HttpOnly, Secure, SameSite cookies —
-              JavaScript never sees the token.
+              <b>Sessions</b> are database-backed. Platform cookies are
+              HttpOnly; project SDK Bearer tokens in memory/sessionStorage are
+              readable by JavaScript. Use app-owned HttpOnly cookies for
+              server-rendered integrations.
             </li>
             <li>
               <b>Passwords</b> use PBKDF2-HMAC-SHA-256 (100,000 iterations,
