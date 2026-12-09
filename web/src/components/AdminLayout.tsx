@@ -31,14 +31,15 @@ function SideLink({
   return (
     <NavLink
       to={to}
+      reloadDocument={to.startsWith('/docs')}
       onClick={onNavigate}
       end={end}
       className="nav-item"
       style={({ isActive }) =>
         isActive
           ? {
-              background: '#e6eee8',
-              color: '#20583e',
+              background: '#e9eef5',
+              color: '#254467',
               fontWeight: 600,
             }
           : undefined
@@ -117,7 +118,7 @@ export function AdminLayout() {
 
   const navigation = (
     <>
-      <p className="px-3 pt-5 pb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-[#75857b]">
+      <p className="px-3 pt-5 pb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-[#637080]">
         Workspace
       </p>
       <SideLink
@@ -137,7 +138,7 @@ export function AdminLayout() {
         <DatabaseBackup className="size-4" /> Run manual backup
         <ArrowUpRight className="ml-auto size-3" />
       </a>
-      <p className="px-3 pt-7 pb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-[#75857b]">
+      <p className="px-3 pt-7 pb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-[#637080]">
         Build with SlyxUp
       </p>
       <SideLink
@@ -162,16 +163,16 @@ export function AdminLayout() {
     </>
   );
   const account = (
-    <div className="rounded-xl border border-[#dce5df] bg-white p-3">
+    <div className="rounded-xl border border-[#dfe5eb] bg-white p-3">
       <div className="flex items-center gap-3 min-w-0 mb-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#214e3c] text-sm font-semibold text-white">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#314b67] text-sm font-semibold text-white">
           {(user?.name || user?.email || '?')[0]?.toUpperCase()}
         </span>
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">
             {user?.name || 'Your account'}
           </p>
-          <p className="truncate text-xs text-[#65766d]">{user?.email}</p>
+          <p className="truncate text-xs text-[#637080]">{user?.email}</p>
         </div>
       </div>
       <button
@@ -180,7 +181,7 @@ export function AdminLayout() {
           setMenuOpen(false);
           openPasswordDialog();
         }}
-        className="flex w-full items-center gap-2 rounded-lg px-2 py-3 text-xs text-[#52685c] hover:bg-[#f1f5f2]"
+        className="flex w-full items-center gap-2 rounded-lg px-2 py-3 text-xs text-[#4d6075] hover:bg-[#f4f6f9]"
       >
         <KeyRound className="size-4" />
         Change password
@@ -189,7 +190,7 @@ export function AdminLayout() {
         type="button"
         disabled={loggingOut}
         onClick={() => void out()}
-        className="flex w-full items-center gap-2 rounded-lg px-2 py-3 text-xs text-[#52685c] hover:bg-[#f1f5f2]"
+        className="flex w-full items-center gap-2 rounded-lg px-2 py-3 text-xs text-[#4d6075] hover:bg-[#f4f6f9]"
       >
         <LogOut className="size-4" />
         {loggingOut ? 'Signing out…' : 'Sign out'}
@@ -202,13 +203,13 @@ export function AdminLayout() {
     </div>
   );
   return (
-    <div className="min-h-screen bg-[#f6f8f5] text-[#182d26] lg:flex">
-      <aside className="hidden lg:flex w-[252px] shrink-0 flex-col border-r border-[#dce5df] bg-[#f0f4ef] sticky top-0 h-screen">
+    <div className="console-shell min-h-screen bg-[#f4f6f9] text-[#202c39] lg:flex">
+      <aside className="hidden lg:flex w-[216px] shrink-0 flex-col border-r border-[#dfe5eb] bg-white sticky top-0 h-screen">
         <div className="flex items-center gap-3 px-6 py-7">
           <Logo size={34} />
           <div>
             <p className="text-base font-semibold tracking-tight">SlyxUp</p>
-            <p className="text-[11px] text-[#65766d]">Developer workspace</p>
+            <p className="text-[11px] text-[#637080]">Platform console</p>
           </div>
         </div>
         <nav aria-label="Workspace navigation" className="px-3">
@@ -217,31 +218,32 @@ export function AdminLayout() {
         <div className="mt-auto p-4">{account}</div>
       </aside>
       <div className="flex-1 min-w-0">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#dce5df] bg-[#f6f8f5]/95 px-5 sm:px-8 backdrop-blur">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#dfe5eb] bg-white/95 px-5 sm:px-8 backdrop-blur">
           <div className="flex items-center gap-3">
             <button
               type="button"
               aria-label="Open navigation"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen(true)}
-              className="lg:hidden rounded-lg border border-[#dce5df] bg-white p-3"
+              className="lg:hidden rounded-lg border border-[#dfe5eb] bg-white p-3"
             >
               <Menu className="size-4" />
             </button>
-            <span className="text-xs text-[#65766d]">
+            <span className="text-xs text-[#637080]">
               Workspace <span className="px-2 text-[#a2afa6]">/</span>{' '}
-              <span className="font-medium text-[#182d26]">Console</span>
+              <span className="font-medium text-[#202c39]">Console</span>
             </span>
           </div>
           <NavLink
+            reloadDocument
             to="/docs/quickstart"
-            className="flex items-center gap-2 text-xs font-medium text-[#52685c]"
+            className="flex items-center gap-2 text-xs font-medium text-[#4d6075]"
           >
             Integration guide
             <ArrowUpRight className="size-3.5" />
           </NavLink>
         </header>
-        <main className="mx-auto max-w-[1280px] px-5 sm:px-8 py-8 sm:py-10">
+        <main className="mx-auto max-w-[1600px] px-4 sm:px-7 py-6 sm:py-8">
           <Outlet />
         </main>
       </div>

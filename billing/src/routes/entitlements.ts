@@ -1,9 +1,10 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lte } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { getDb } from '../lib/db';
-import { plans, subscriptions } from '../lib/schema';
+import { accessGrants, plans, subscriptions } from '../lib/schema';
 import type { Env } from '../middleware/auth';
 import { requireUser } from '../middleware/auth';
+import { resolveProjectEnvironment } from '../services/paddle-config';
 
 const app = new Hono<{
   Bindings: Env['Bindings'];
@@ -45,12 +46,41 @@ app.get('/', async (c) => {
     (sub.status === 'active' || sub.status === 'trialing') &&
     sub.currentPeriodEnd &&
     sub.currentPeriodEnd.getTime() > Date.now();
-  const features: string[] = eligible && plan ? plan.features : [];
+  const environment = await resolveProjectEnvironment(c.env, projectId);
+  const grants = await db
+    .select({ planId: accessGrants.planId, features: plans.features })
+    .from(accessGrants)
+    .innerJoin(plans, eq(plans.id, accessGrants.planId))
+    .where(
+      and(
+        eq(accessGrants.projectId, projectId),
+        eq(accessGrants.userId, userId),
+        eq(accessGrants.environment, environment),
+        isNull(accessGrants.revokedAt),
+        lte(accessGrants.startsAt, new Date()),
+        gt(accessGrants.expiresAt, new Date())
+      )
+    )
+    .orderBy(desc(accessGrants.createdAt))
+    .limit(100)
+    .all();
+  const features = [
+    ...new Set([
+      ...(eligible && plan ? plan.features : []),
+      ...grants.flatMap((grant) => grant.features),
+    ]),
+  ];
   c.header('Cache-Control', 'no-store');
   return c.json({
     ok: true,
-    planId: plan?.id ?? null,
-    status: sub?.status ?? 'none',
+    planId: eligible
+      ? (plan?.id ?? null)
+      : (grants[0]?.planId ?? plan?.id ?? null),
+    status: eligible
+      ? sub.status
+      : grants.length
+        ? 'granted'
+        : (sub?.status ?? 'none'),
     features,
   });
 });

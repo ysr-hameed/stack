@@ -15,12 +15,15 @@ Run the auth service, billing service and developer console on Cloudflare.
 - **Authentication:** email/password, email verification, password reset, Google and GitHub OAuth.
 - **Sessions:** database-backed access and refresh sessions, session listing and revocation.
 - **Project isolation:** publishable and secret keys, allowed domains, users and project membership.
-- **Billing:** a separate Paddle-backed service for subscriptions, checkout and invoices.
+- **Billing:** a separate Paddle-backed service for trials, subscriptions, checkout, invoices, limited-use coupons, refund review and expiring access grants.
 - **React interfaces:** ready-made forms and account/billing components, scoped themes and composable layouts.
-- **Developer console:** project, user, key, domain and billing management with public documentation.
+- **Developer console:** project workspaces, customer billing and security details, keys, domains, revenue and customer-care controls.
 
-The source includes **3.3.0 UI compositions**: Canvas, Atelier and Terminal,
-with editable fonts, compact mobile forms and billing/settings primitives.
+The source includes **customizable UI compositions**: Canvas, Atelier and Terminal,
+with editable fonts, compact mobile forms and billing/settings primitives. Explore the [component studio](https://stack.slyxup.com/ui) and manage billing from your server with [BillingAdminClient](packages/core/README.md).
+
+[Performance measurements](PERFORMANCE.md) document direct API versus SDK timings.
+Weekly database backups are verified and stored in private R2; see [backup operations](ENV_GUIDE.md).
 Source code and deployed services are not proof of an npm release. Check the package registry and [release evidence](RELEASE_READINESS.md)
 before upgrading production applications.
 

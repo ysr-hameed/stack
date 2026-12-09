@@ -326,6 +326,7 @@ export default function Landing() {
       />
       {/* announcement bar */}
       <Link
+        reloadDocument
         to="/docs"
         className="relative z-40 flex items-center justify-center gap-2 border-b border-white/[0.08] bg-gradient-to-r from-sky-500/[0.12] via-white/[0.04] to-violet-500/[0.12] px-4 py-2 text-center text-[12px] font-medium text-white/70 hover:text-white transition-colors"
       >
@@ -393,7 +394,7 @@ export default function Landing() {
                     Open admin <ArrowRight className="size-4" />
                   </Button>
                 </Link>
-                <Link to="/docs">
+                <Link reloadDocument to="/docs">
                   <Button
                     size="lg"
                     variant="outline"
@@ -613,12 +614,14 @@ export default function Landing() {
             </div>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               <Link
+                reloadDocument
                 to="/docs/react"
                 className="chip hover:border-white/30 transition-colors"
               >
                 React guide <ArrowRight className="size-3" />
               </Link>
               <Link
+                reloadDocument
                 to="/docs/api-reference"
                 className="chip hover:border-white/30 transition-colors"
               >
@@ -676,7 +679,7 @@ export default function Landing() {
               ))}
             </div>
             <div className="mt-8 flex flex-wrap gap-2.5">
-              <Link to="/docs/checkout">
+              <Link reloadDocument to="/docs/checkout">
                 <Button
                   size="lg"
                   className="bg-white! text-black! hover:bg-white/85!"
@@ -684,7 +687,7 @@ export default function Landing() {
                   Checkout guide <ArrowRight className="size-4" />
                 </Button>
               </Link>
-              <Link to="/docs/paddle-setup">
+              <Link reloadDocument to="/docs/paddle-setup">
                 <Button
                   size="lg"
                   variant="outline"
@@ -923,7 +926,7 @@ export default function Landing() {
                   Sign in <ArrowRight className="size-4" />
                 </Button>
               </Link>
-              <Link to="/docs/quickstart">
+              <Link reloadDocument to="/docs/quickstart">
                 <Button
                   size="lg"
                   variant="outline"

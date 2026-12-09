@@ -3,6 +3,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { getDb } from '../lib/db';
+import { ApiError } from '../lib/http';
 import { badRequest, conflict, notConfigured, notFound } from '../lib/http';
 import { checkRateLimit } from '../lib/rate-limit';
 import {
@@ -14,6 +15,7 @@ import {
 import type { Env } from '../middleware/auth';
 import { requireUser } from '../middleware/auth';
 import { checkoutSchema } from '../schemas/billing';
+import { reserveCoupon } from '../services/coupon.service';
 import {
   getPaddleConfig,
   resolveProjectEnvironment,
@@ -49,7 +51,7 @@ app.post(
   async (c) => {
     const userId = c.get('userId');
     const userEmail = c.get('userEmail');
-    const { planId, origin } = c.req.valid('json');
+    const { planId, origin, couponCode } = c.req.valid('json');
 
     const db = getDb(c.env);
     let plan = await db.select().from(plans).where(eq(plans.id, planId)).get();
@@ -70,6 +72,13 @@ app.post(
             'Plan not found. Seed real pri_... via admin or check projectId.',
         },
         404
+      );
+
+    const userProject = c.get('userProjectId');
+    if (userProject && userProject !== plan.projectId)
+      return c.json(
+        { ok: false, error: 'Session belongs to another project' },
+        403
       );
 
     // B2: Only block checkout if there's an active or trialing subscription.
@@ -108,9 +117,11 @@ app.post(
     let paddleCustomerId: string;
     if (existingByUser) {
       paddleCustomerId =
-        (existingByUser as unknown as Record<string, string | null>)[customerColumn] ??
+        (existingByUser as unknown as Record<string, string | null>)[
+          customerColumn
+        ] ??
         (billingEnvironment === 'test'
-          ? existingByUser.paddleCustomerId ?? ''
+          ? (existingByUser.paddleCustomerId ?? '')
           : '');
     } else {
       // Paddle may return an existing customer if the email matches — check
@@ -120,8 +131,12 @@ app.post(
         const { createPaddleCustomer, findPaddleCustomerByEmail } =
           await import('../services/paddle.service');
 
-        const existingPaddle = await findPaddleCustomerByEmail(config, userEmail);
-        const customer = existingPaddle ?? (await createPaddleCustomer(config, userEmail));
+        const existingPaddle = await findPaddleCustomerByEmail(
+          config,
+          userEmail
+        );
+        const customer =
+          existingPaddle ?? (await createPaddleCustomer(config, userEmail));
         paddleCustomerId = customer.id;
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -148,11 +163,13 @@ app.post(
     // Existing rows may contain a customer from the other Paddle environment.
     // Resolve the current environment's customer before sending customer_id.
     if (!paddleCustomerId) {
-      const { createPaddleCustomer, findPaddleCustomerByEmail } =
-        await import('../services/paddle.service');
+      const { createPaddleCustomer, findPaddleCustomerByEmail } = await import(
+        '../services/paddle.service'
+      );
       const existingPaddle = await findPaddleCustomerByEmail(config, userEmail);
-      paddleCustomerId =
-        (existingPaddle ?? (await createPaddleCustomer(config, userEmail))).id;
+      paddleCustomerId = (
+        existingPaddle ?? (await createPaddleCustomer(config, userEmail))
+      ).id;
     }
 
     let paddlePriceId = plan.paddlePriceId;
@@ -202,16 +219,24 @@ app.post(
             ? { paddleLiveCustomerId: paddleCustomerId }
             : { paddleTestCustomerId: paddleCustomerId }),
         };
-        await db.insert(customers).values(customerValues).onConflictDoUpdate({
-          target: customers.userId,
-          set: {
-            email: userEmail,
-            [customerColumn]: paddleCustomerId,
-            updatedAt: new Date(),
-          },
-        });
+        await db
+          .insert(customers)
+          .values(customerValues)
+          .onConflictDoUpdate({
+            target: customers.userId,
+            set: {
+              email: userEmail,
+              [customerColumn]: paddleCustomerId,
+              updatedAt: new Date(),
+            },
+          });
       }
     } catch (err) {
+      if (err instanceof ApiError)
+        return c.json(
+          { ok: false, error: err.message },
+          err.status as 400 | 409
+        );
       const msg = err instanceof Error ? err.message : String(err);
       console.error(
         JSON.stringify({
@@ -244,23 +269,31 @@ app.post(
       paddlePriceId = selectPlanPrice(plan, billingEnvironment);
       // Paddle validates checkout.url against its approved Website list. Stack
       // is the permanent public host and proxies /pay to this Worker.
-      const payBase =
-        c.env.PAYMENT_LINK_URL ?? 'https://stack.slyxup.com/pay';
+      const payBase = c.env.PAYMENT_LINK_URL ?? 'https://stack.slyxup.com/pay';
       const intentId = crypto.randomUUID();
-      await db
-        .insert(checkoutIntents)
-        .values({
-          id: intentId,
-          userId,
-          projectId: plan.projectId,
-          planId: plan.id,
-          paddleCustomerId,
-        });
+      await db.insert(checkoutIntents).values({
+        id: intentId,
+        userId,
+        projectId: plan.projectId,
+        planId: plan.id,
+        paddleCustomerId,
+      });
+      const discountId = couponCode
+        ? await reserveCoupon(c.env, {
+            code: couponCode,
+            projectId: plan.projectId,
+            environment: billingEnvironment,
+            userId,
+            planId: plan.id,
+            currency: plan.currency,
+            checkoutIntentId: intentId,
+          })
+        : undefined;
       const payParams = new URLSearchParams({ project_id: plan.projectId });
       if (origin) payParams.set('origin', origin);
       const checkout = await createCheckout(
         config,
-          paddlePriceId,
+        paddlePriceId,
         paddleCustomerId,
         `${payBase}?${payParams}`,
         {
@@ -268,7 +301,8 @@ app.post(
           projectId: plan.projectId,
           planId: plan.id,
           checkoutIntentId: intentId,
-        }
+        },
+        discountId
       );
       await db
         .update(checkoutIntents)
@@ -282,13 +316,18 @@ app.post(
         checkoutUrl: checkout.checkoutUrl,
       });
     } catch (err) {
+      if (err instanceof ApiError)
+        return c.json(
+          { ok: false, error: err.message },
+          err.status as 400 | 409
+        );
       const msg = err instanceof Error ? err.message : String(err);
       console.error(
         JSON.stringify({
           level: 'error',
           msg: 'createCheckout failed',
           planId: plan.id,
-           paddlePriceId,
+          paddlePriceId,
           paddleCustomerId,
           err: msg,
         })

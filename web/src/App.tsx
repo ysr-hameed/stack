@@ -161,6 +161,7 @@ function DocStandalone() {
             <span className="text-[14px] font-bold">SlyxUp Docs</span>
           </Link>
           <Link
+            reloadDocument
             to="/docs"
             className="ml-auto rounded-full border border-[#e4e6eb] px-4 py-2 text-[12.5px] font-semibold"
           >

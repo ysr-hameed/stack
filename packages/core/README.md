@@ -198,3 +198,70 @@ Server clients retain multiple response cookies (including session and CSRF cook
 without replacing the session when a later response only updates CSRF. Expired
 cookies are removed. Keep each client request-scoped; this jar is not shared global
 storage and must not be reused across users.
+
+## Server-only billing administration
+
+`BillingAdminClient` requires a project secret key and rejects browser execution.
+Keep it in server modules; never put the key into `NEXT_PUBLIC_*`, `VITE_*`,
+HTML, logs or URLs. Its requests omit browser cookies and do not automatically
+retry mutations. Concurrent identical reads share a request; settled data is
+not cached.
+
+```ts
+import { BillingAdminClient } from '@slyxup/core';
+const admin = new BillingAdminClient({
+  projectId: process.env.SLYXUP_PROJECT_ID!,
+  secretKey: process.env.SLYXUP_SECRET_KEY!,
+});
+const plans = await admin.listPlans();
+const stats = await admin.getStats(); // revenue/MRR grouped by currency; trials aren't paying
+const plan = await admin.createPlan({
+  name: 'Pro', amount: 1900, currency: 'USD', interval: 'month',
+  trialDays: 7, features: ['export', 'priority-support'],
+});
+await admin.grantAccess({ userId: 'user-id', planId: plan.id,
+  expiresAt: '2027-01-01T00:00:00Z', reason: 'Customer support credit' });
+await admin.createCoupon({ code: 'WELCOME20', type: 'percentage', amount: 20,
+  maxRedemptions: 100, perUserLimit: 1, planIds: [plan.id] });
+```
+
+Management methods: `listPlans`, `createPlan`, `updatePlan`, `archivePlan`,
+`syncPlan`, `getStats`, `getCustomer`, `listCoupons`, `createCoupon`,
+`archiveCoupon`, `listGrants(userId?)`, `grantAccess`, `revokeGrant`,
+`listRefunds`, `reviewRefund(id, 'approve' | 'reject', note)`.
+Plan configuration can come directly from parsed JSON conforming to
+`BillingPlanInput`; validate your entire file before making calls. Multiple
+creates are independent provider operations, not an atomic bulk import.
+Changes to name, amount, currency, interval or trial days create the matching
+Paddle price before updating the plan. Use `syncPlan` after switching environments
+or to repair older provider mappings. Archiving stops new checkouts while
+retaining invoice/subscription history. Existing subscriptions retain their
+provider terms. A trial is configured on the synced Paddle price.
+
+Use `billing.checkout(planId, { couponCode: 'WELCOME20', manualOpen: true })`
+for consumer checkout. Coupons apply to the initial purchase, can restrict
+plans/users and expiry, and reserve global/per-user capacity atomically before
+provider checkout creation. Reservations remain counted when a provider result
+is uncertain; this prevents a timed-out transaction from later exceeding the
+limit. Coupon terms are immutable; archive and create a new code to change them.
+No browser-entered provider discount code can bypass these server checks.
+
+Grants confer plan features through `getEntitlements()` with status `granted`
+when no qualifying subscription exists. They expire automatically, are scoped
+to test/live, can be revoked, and never count as a payment or subscription.
+`getCustomer` returns up to 100 recent subscriptions, invoices and grants for
+the requested project user. Refund approval can return a pending provider
+state: `approved` means submitted; only `completed` means provider approval.
+HTTP 202 is a successful pending result. Verify the state before messaging a
+customer that their money was returned.
+
+Consumer billing also provides `listRefunds()` and
+`requestRefund(invoiceId, reason)` for the signed-in user's invoices. Eligibility
+is enforced by the server (paid invoices, seven-day window, bounded recent
+requests); requesting is not an immediate refund. Project administrators review
+requests separately through `BillingAdminClient`.
+
+Billing `mrr` is a catalog-price estimate for active subscriptions; it is not
+net revenue and does not reconstruct historical negotiated prices, taxes or
+provider fees. `revenue.byCurrency` sums recorded paid invoices separately by
+currency. Trial and complimentary access do not count as paying subscriptions.

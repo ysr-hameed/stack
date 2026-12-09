@@ -16,7 +16,7 @@ import { Link } from 'react-router-dom';
 /** Presentation-only gallery: no credentials are sent and no session is hydrated. */
 export default function AuthDesigns() {
   const [design, setDesign] = useState<AuthPageDesign>('canvas');
-  const [font, setFont] = useState('system');
+  const [font, setFont] = useState('jakarta');
   const [updates, setUpdates] = useState(true);
   const [brand, setBrand] = useState('Forma');
   const [signup, setSignup] = useState(false);

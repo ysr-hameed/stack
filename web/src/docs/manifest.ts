@@ -20,6 +20,30 @@ export const DOC_GROUPS = [
 ] as const;
 
 export const DOC_PAGES: DocMeta[] = [
+  {
+    slug: 'billing-management',
+    title: 'Billing management',
+    group: 'Monetize',
+    excerpt:
+      'Secret-key plan APIs, coupons, timed access grants, customer records and provider refund review.',
+    keywords:
+      'secret sk plans JSON coupons discounts grants refund admin earnings revenue',
+    readingMins: 10,
+    level: 'Advanced',
+    updated: '2026-12-09',
+  },
+  {
+    slug: 'backups',
+    title: 'Backups & recovery',
+    group: 'Run & secure',
+    excerpt:
+      'Weekly private R2 exports, manual runs, restore checks and recovery boundaries.',
+    keywords: 'backup R2 D1 restore recovery SQL weekly manual GitHub',
+    readingMins: 6,
+    level: 'Advanced',
+    updated: '2026-12-09',
+  },
+
   // Get started
   {
     slug: 'introduction',

@@ -295,3 +295,97 @@ export type WebhookEvent = typeof webhookEvents.$inferSelect;
 export type NewWebhookEvent = typeof webhookEvents.$inferInsert;
 export type RefundRequest = typeof refundRequests.$inferSelect;
 export type NewRefundRequest = typeof refundRequests.$inferInsert;
+
+// Complimentary access is distinct from provider subscriptions and revenue.
+export const accessGrants = sqliteTable(
+  'access_grants',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    projectId: text('project_id').notNull(),
+    userId: text('user_id').notNull(),
+    planId: text('plan_id')
+      .notNull()
+      .references(() => plans.id, { onDelete: 'restrict' }),
+    environment: text('environment', { enum: ['test', 'live'] }).notNull(),
+    startsAt: integer('starts_at', { mode: 'timestamp' }).notNull(),
+    expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+    revokedAt: integer('revoked_at', { mode: 'timestamp' }),
+    reason: text('reason').notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => ({
+    userProject: index('access_grants_user_project_idx').on(
+      t.projectId,
+      t.userId,
+      t.environment
+    ),
+  })
+);
+
+export const coupons = sqliteTable(
+  'coupons',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    projectId: text('project_id').notNull(),
+    environment: text('environment', { enum: ['test', 'live'] }).notNull(),
+    code: text('code').notNull(),
+    paddleDiscountId: text('paddle_discount_id').notNull(),
+    type: text('type', { enum: ['percentage', 'flat'] }).notNull(),
+    amount: integer('amount').notNull(),
+    currency: text('currency'),
+    maxRedemptions: integer('max_redemptions'),
+    perUserLimit: integer('per_user_limit').notNull().default(1),
+    planIds: text('plan_ids', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    userIds: text('user_ids', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    expiresAt: integer('expires_at', { mode: 'timestamp' }),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => ({
+    projectCode: uniqueIndex('coupons_project_environment_code_unique').on(
+      t.projectId,
+      t.environment,
+      t.code
+    ),
+  })
+);
+
+// Reservations count against limits until a definitive provider outcome. Never
+// expire a reservation while its provider transaction can still be paid.
+export const couponRedemptions = sqliteTable(
+  'coupon_redemptions',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    couponId: text('coupon_id')
+      .notNull()
+      .references(() => coupons.id, { onDelete: 'restrict' }),
+    userId: text('user_id').notNull(),
+    checkoutIntentId: text('checkout_intent_id')
+      .notNull()
+      .unique()
+      .references(() => checkoutIntents.id, { onDelete: 'restrict' }),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => ({
+    usage: index('coupon_redemptions_usage_idx').on(t.couponId, t.userId),
+  })
+);

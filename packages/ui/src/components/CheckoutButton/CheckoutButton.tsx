@@ -12,6 +12,7 @@ import type { SlyxUpTheme } from '../../theme';
 
 export interface CheckoutButtonProps {
   planId: string;
+  couponCode?: string;
   /** Return target carried through payment → success page. Without it the
    *  buyer lands on the SlyxUp dashboard after paying. */
   origin?: string;
@@ -34,6 +35,7 @@ export interface CheckoutButtonProps {
  */
 export function CheckoutButton({
   planId,
+  couponCode,
   origin,
   openIn,
   apiUrl,
@@ -50,7 +52,7 @@ export function CheckoutButton({
   const { checkout, loading, error } = useCheckout(apiUrl);
 
   const opts: CheckoutHookOptions | undefined =
-    origin || openIn ? { origin, openIn } : undefined;
+    origin || openIn || couponCode ? { origin, openIn, couponCode } : undefined;
 
   return (
     <>

@@ -215,12 +215,14 @@ export function Dialog({
   onClose,
   title,
   desc,
+  size = 'default',
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   desc?: string;
+  size?: 'default' | 'wide';
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -241,7 +243,7 @@ export function Dialog({
         event.preventDefault();
         onClose();
       }}
-      className="fixed inset-0 m-auto w-[calc(100%_-_2rem)] max-w-md max-h-[90dvh] overflow-auto rounded-2xl border border-[#dce5df] bg-white p-6 text-[#182d26] shadow-2xl backdrop:bg-black/40"
+      className={`fixed inset-0 m-auto w-[calc(100%_-_2rem)] ${size === 'wide' ? 'max-w-3xl' : 'max-w-md'} max-h-[90dvh] overflow-auto rounded-2xl border border-[#dce5df] bg-white p-6 text-[#182d26] shadow-2xl backdrop:bg-black/40`}
     >
       <button
         type="button"

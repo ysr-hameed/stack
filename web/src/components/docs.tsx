@@ -241,7 +241,7 @@ export function DocsShell({
           aria-label="Breadcrumb"
           className="mb-3 flex items-center gap-1.5 text-[12px] text-[#9a9da8]"
         >
-          <Link to="/docs" className="hover:text-black">
+          <Link reloadDocument to="/docs" className="hover:text-black">
             Docs
           </Link>
           <span>/</span>
@@ -272,6 +272,7 @@ export function DocsShell({
             <div className="mt-10 grid gap-2 sm:grid-cols-2 border-t border-[#e4e6eb] pt-5">
               {prev ? (
                 <Link
+                  reloadDocument
                   to={`/docs/${prev.slug}`}
                   className="group rounded-xl border border-[#e4e6eb] p-4 hover:border-black transition-colors"
                 >
@@ -287,6 +288,7 @@ export function DocsShell({
               )}
               {next && (
                 <Link
+                  reloadDocument
                   to={`/docs/${next.slug}`}
                   className="group rounded-xl border border-[#e4e6eb] p-4 text-right hover:border-black transition-colors"
                 >

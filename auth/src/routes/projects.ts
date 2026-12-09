@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { getDb } from '../lib/db';
 import {
@@ -71,7 +71,7 @@ projects.get('/:id', async (c) => {
   const developerId = c.get('developerId');
   if (!developerId) return c.json({ ok: false, error: 'Unauthorized' }, 401);
   const id = c.req.param('id');
-  const project = await ProjectService.getProject(c.env, id);
+  const project = await ProjectService.getProjectSummary(c.env, id);
   if (!project) return c.json({ ok: false, error: 'Not found' }, 404);
   const member = await ProjectService.isProjectMember(c.env, id, developerId);
   if (!member) return c.json({ ok: false, error: 'Forbidden' }, 403);
@@ -83,8 +83,12 @@ projects.get('/:id/billing-access', async (c) => {
   const developerId = c.get('developerId');
   if (!developerId) return c.json({ ok: false, error: 'Unauthorized' }, 401);
   const membership = await getDb(c.env)
-    .select({ role: projectMembers.role })
+    .select({
+      role: projectMembers.role,
+      environment: projectsTable.environment,
+    })
     .from(projectMembers)
+    .innerJoin(projectsTable, eq(projectsTable.id, projectMembers.projectId))
     .where(
       and(
         eq(projectMembers.projectId, c.req.param('id')),
@@ -94,10 +98,27 @@ projects.get('/:id/billing-access', async (c) => {
     .get();
   if (!membership || !['owner', 'admin'].includes(membership.role))
     return c.json({ ok: false, error: 'Forbidden' }, 403);
+  const targetUserId = c.req.query('userId');
+  if (targetUserId) {
+    const target = await getDb(c.env)
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        and(
+          eq(users.id, targetUserId),
+          eq(users.projectId, c.req.param('id')),
+          isNull(users.deletedAt)
+        )
+      )
+      .get();
+    if (!target)
+      return c.json({ ok: false, error: 'Project user not found' }, 404);
+  }
   c.header('Cache-Control', 'no-store');
   return c.json({
     ok: true,
     projectId: c.req.param('id'),
+    environment: membership.environment,
     userId: c.get('userId'),
   });
 });

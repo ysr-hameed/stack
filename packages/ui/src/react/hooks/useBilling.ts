@@ -137,6 +137,7 @@ export function useInvoices(apiUrl?: string) {
 }
 
 export interface CheckoutHookOptions {
+  couponCode?: string;
   /** Return target carried through payment → success page. */
   origin?: string;
   openIn?: '_blank' | '_self';

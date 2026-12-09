@@ -193,3 +193,38 @@ describe('POST /v1/billing/refunds', () => {
     expect(res.status).toBe(400);
   });
 });
+
+// Admin decisions must claim the request before contacting the provider.
+vi.mock('../src/services/paddle-config', () => ({
+  getPaddleConfig: () => ({ apiKey: 'test', environment: 'sandbox' }),
+  resolveProjectEnvironment: async () => 'test',
+}));
+vi.mock('../src/services/paddle.service', () => ({
+  createFullRefundAdjustment: vi.fn(),
+  cancelSubscriptionAtPeriodEnd: vi.fn(),
+}));
+
+describe('admin refund review', () => {
+  it('does not contact Paddle when another request wins the claim', async () => {
+    const { adminRefunds } = await import('../src/routes/refunds');
+    const { createFullRefundAdjustment } = await import('../src/services/paddle.service');
+    vi.mocked(createFullRefundAdjustment).mockClear();
+    const { get } = mockDb();
+    get.mockResolvedValueOnce({ id: 'r', userId: 'customer', projectId: 'p', status: 'pending' }).mockResolvedValueOnce(undefined);
+    const response = await adminRefunds.request('/r/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: 'Reviewed' }) }, {} as never);
+    expect(response.status).toBe(409);
+    expect(createFullRefundAdjustment).not.toHaveBeenCalled();
+  });
+  it('returns pending instead of claiming provider funds were returned', async () => {
+    const { adminRefunds } = await import('../src/routes/refunds');
+    const { createFullRefundAdjustment } = await import('../src/services/paddle.service');
+    vi.mocked(createFullRefundAdjustment).mockResolvedValue({ id: 'adj_pending', status: 'pending_approval' });
+    const { get } = mockDb();
+    get.mockResolvedValueOnce({ id: 'r', userId: 'customer', projectId: 'p', status: 'pending', paddleTransactionId: 'txn' })
+      .mockResolvedValueOnce({ id: 'r', status: 'approved' })
+      .mockResolvedValueOnce({ id: 'r', status: 'approved', refundedAt: null });
+    const response = await adminRefunds.request('/r/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: 'Reviewed' }) }, {} as never);
+    expect(response.status).toBe(202);
+    expect(await response.json()).toMatchObject({ refund: { status: 'approved', refundedAt: null }, subscriptionCanceled: false });
+  });
+});

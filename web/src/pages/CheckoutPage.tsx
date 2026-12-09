@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Logo } from '../components/marketing';
 import { ensurePaddle, onCheckoutResult, openCheckout } from '../lib/paddle';
+import { safeReturnUrl } from '../lib/return-url';
 
 /**
  * Web checkout entry (/pay): opens the Paddle overlay for a prepared
@@ -13,7 +15,7 @@ export default function CheckoutPage() {
   const navigate = useNavigate();
   const transactionId = params.get('_ptxn') ?? params.get('transaction_id');
   const projectId = params.get('project_id') ?? '';
-  const origin = params.get('origin');
+  const origin = safeReturnUrl(params.get('origin'));
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -22,6 +24,7 @@ export default function CheckoutPage() {
       return;
     }
     let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
     const successParams = new URLSearchParams();
     if (projectId) successParams.set('project_id', projectId);
     if (origin) successParams.set('origin', origin);
@@ -37,13 +40,12 @@ export default function CheckoutPage() {
         if (cancelled) return;
         // Paddle redirects here on payment; the overlay event covers the
         // in-page completion without a full navigation.
-        const off = onCheckoutResult?.((e) => {
+        unsubscribe = onCheckoutResult?.((e) => {
           if (cancelled) return;
           if (e.name === 'checkout.completed') navigate(successPath);
           else if (e.name === 'checkout.error')
             setError('Payment failed. Please try again.');
         });
-        void off;
         openCheckout(transactionId, { successUrl });
       })
       .catch((reason: unknown) => {
@@ -56,22 +58,28 @@ export default function CheckoutPage() {
       });
     return () => {
       cancelled = true;
+      unsubscribe?.();
     };
   }, [projectId, transactionId, origin, navigate]);
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#fafbfc] px-6 text-center text-[#111]">
-      <section className="max-w-md">
-        <div className="mx-auto mb-5 h-9 w-9 animate-spin rounded-full border-2 border-[#e4e4e7] border-t-[#09090b]" />
+      <section className="checkout-status-surface">
+        <Logo size={40} />
+        <h1>Secure checkout</h1>
+        <p>Complete your payment in the checkout window.</p>
+        {!error && (
+          <div className="mx-auto mb-5 h-9 w-9 animate-spin rounded-full border-2 border-[#e4e4e7] border-t-[#09090b]" />
+        )}
         <p className="font-mono text-[13px] text-[#71717a]">
           {error ?? 'Opening secure checkout…'}
         </p>
         {error ? (
           <a
-            href={origin || 'https://prompt.slyxup.com/pro'}
+            href={origin || '/'}
             className="mt-5 inline-flex rounded-full bg-[#09090b] px-5 py-2.5 text-[13px] font-semibold text-white"
           >
-            Return to app
+            Return to {origin ? new URL(origin).hostname : 'SlyxUp'}
           </a>
         ) : null}
       </section>

@@ -1,5 +1,6 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { createBetterAuth } from './lib/better-auth';
 import { getSessionToken } from './lib/cookies';
 import { getDb } from './lib/db';
@@ -9,7 +10,7 @@ import {
   checkRateLimit,
   resolveEndpoint,
 } from './lib/rate-limit';
-import { projects } from './lib/schema';
+import { projects, users } from './lib/schema';
 import { csrfMiddleware } from './middleware/csrf';
 import adminRoute from './routes/admin';
 import auditRoute from './routes/audit';
@@ -70,7 +71,6 @@ app.use('*', async (c, next) => {
     (allowed.includes(origin) ||
       origin === new URL(c.req.url).origin ||
       isLocalhost ||
-      origin.endsWith('.pages.dev') ||
       origin.endsWith('.slyxup.com'));
 
   // Dynamic: custom domains registered on projects (KV-cached 60s). Test
@@ -137,6 +137,16 @@ app.use('*', async (c, next) => {
   for (const [k, v] of Object.entries(corsHeaders)) c.res.headers.set(k, v);
 });
 
+// Bound JSON/form bodies before middleware parses them. Signed webhooks retain
+// their own 1 MiB limit in the webhook router.
+const boundedBody = bodyLimit({
+  maxSize: 64 * 1024,
+  onError: (c) => c.json({ ok: false, error: 'Request body too large' }, 413),
+});
+app.use('/v1/*', (c, next) =>
+  c.req.path.startsWith('/v1/webhooks/') ? next() : boundedBody(c, next)
+);
+
 // CSRF protection on all mutation routes (after CORS, before rate limit).
 // Safe methods mint the cookie; mutations require the X-CSRF-Token header.
 app.use('/v1/*', csrfMiddleware);
@@ -144,6 +154,14 @@ app.use('/v1/*', csrfMiddleware);
 // Per-endpoint rate limiting (Day 3). One middleware maps (method, path) →
 // budget from RATE_LIMITS, so login/signup stay strict while reads stay generous.
 app.use('/v1/*', async (c, next) => {
+  if (
+    /^\/v1\/(projects|keys|developers|admin|audit)(?:\/|$)/.test(c.req.path) ||
+    c.req.path === '/v1/key/authorize' ||
+    c.req.path.startsWith('/v1/project-environment/')
+  ) {
+    await next();
+    return;
+  }
   const ip =
     c.req.header('CF-Connecting-IP') ??
     c.req.header('X-Forwarded-For') ??
@@ -237,7 +255,27 @@ app.post('/v1/key/authorize', async (c) => {
   const info = await ProjectService.verifyApiKey(c.env, key);
   if (!info || info.type !== 'secret')
     return c.json({ ok: false, error: 'Invalid secret key' }, 401);
-  return c.json({ ok: true, projectId: info.projectId });
+  const targetUserId = c.req.query('userId');
+  if (targetUserId) {
+    const target = await getDb(c.env)
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        and(
+          eq(users.id, targetUserId),
+          eq(users.projectId, info.projectId),
+          isNull(users.deletedAt)
+        )
+      )
+      .get();
+    if (!target)
+      return c.json({ ok: false, error: 'Project user not found' }, 404);
+  }
+  return c.json({
+    ok: true,
+    projectId: info.projectId,
+    environment: info.environment,
+  });
 });
 
 app.get('/v1/key/resolve', async (c) => {

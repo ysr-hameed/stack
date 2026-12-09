@@ -1,12 +1,15 @@
+import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
-import { checkRateLimit } from '../lib/rate-limit';
-import type { Env } from '../middleware/auth';
-import { getTransaction } from '../services/paddle.service';
 import { getDb } from '../lib/db';
+import { checkRateLimit } from '../lib/rate-limit';
 import { checkoutIntents } from '../lib/schema';
-import { eq } from 'drizzle-orm';
-import { getPaddleConfig, resolveProjectEnvironment } from '../services/paddle-config';
+import type { Env } from '../middleware/auth';
+import {
+  getPaddleConfig,
+  resolveProjectEnvironment,
+} from '../services/paddle-config';
+import { getTransaction } from '../services/paddle.service';
 
 // ── GET /v1/billing/transactions/:id — verify a checkout transaction ──
 // Source of truth for "did this buyer actually pay?". The success page and
@@ -47,7 +50,8 @@ app.get('/:id', rateLimit, async (c) => {
     .from(checkoutIntents)
     .where(eq(checkoutIntents.paddleTransactionId, id))
     .get();
-  if (!intent) return c.json({ ok: false, error: 'Transaction not found' }, 404);
+  if (!intent)
+    return c.json({ ok: false, error: 'Transaction not found' }, 404);
   const config = getPaddleConfig(
     c.env,
     await resolveProjectEnvironment(c.env, intent.projectId)

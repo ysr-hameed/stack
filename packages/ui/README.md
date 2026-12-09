@@ -304,35 +304,11 @@ import { CheckoutButton } from '@slyxup/ui';
 </CheckoutButton>
 ```
 
-### `<AdminPanel />` — admin dashboard with sk key
+### Admin interfaces and secret keys
 
-A full-featured, responsive admin panel for managing users, sessions, and API keys using a **secret key** (`sk_xxx`). The project environment controls whether requests use test or live behavior.
+The legacy `AdminPanel` export is deprecated and incompatible with browser secret-key protection. Do not pass an `sk_` key into a React component, browser bundle, public environment variable, or serialized server-component props. Rendering a client component on the server does not keep its props secret after hydration.
 
-```tsx
-import { AdminPanel } from '@slyxup/ui';
-
-// Full-page admin dashboard
-<AdminPanel
-  secretKey="sk_xxx"
-  apiUrl="https://your-auth-worker.example.workers.dev"   // optional; set your Auth Worker URL
-/>
-
-// Inline (card-style, no full-page wrapper)
-<AdminPanel
-  secretKey="sk_xxx"
-  fullPage={false}
-/>
-```
-
-**Features:**
-- **Overview tab** — user count, active sessions, API keys, verified/blocked stats
-- **Users tab** — list all users with avatar, name, email, verification/block status, join date
-- **Sessions tab** — active sessions with user agent, expiry, IP address
-- **API Keys tab** — create (pk/sk, test/live), revoke, view key history
-- **Responsive** — works on desktop and mobile
-- **Self-contained** — uses SlyxUp design tokens, no external CSS needed
-
-> Requires `@slyxup/core` as a peer dependency. The component creates its own `SlyxupClient` internally.
+Use the hosted `/admin` workspace with an authenticated owner/admin session. For a custom admin interface, keep `SlyxupClient({ secretKey })` and `BillingAdminClient` in your own server routes, authenticate and authorize each operator there, and pass only the resulting data to your React components. The browser SDK rejects secret keys. See the [core SDK guide](../core/README.md) for server-side management calls.
 
 ## Auth page variants
 
@@ -347,7 +323,7 @@ import { AdminPanel } from '@slyxup/ui';
   layout="split"
   brandTitle="Acme Inc"
   brandSubtitle="Team workspace — sign in to continue."
-  brandPoints={["SSO ready", "Audit log included", "99.99% uptime"]}
+  brandPoints={["Email and OAuth", "Your account, secured", "Billing when you need it"]}
 />
 
 // 3. minimal — chromeless, embeds into your own page design
@@ -608,3 +584,28 @@ any control as children. Your application owns persistence, pending/errors and
 confirmation for destructive changes. Use `UserProfile`, `CurrentPlanCard`,
 `InvoicesTable`, `BillingPortal` or granular hooks for connected account/billing
 flows; use these primitives to build your own layout without duplicate clients.
+
+### Coupons and refund requests
+
+`CouponField` is a controlled, themeable input with editable `label`, `hint`,
+`error`, `disabled`, `className` and `style`. It makes no requests. Pass its value
+as `couponCode` to `CheckoutButton` or `useCheckout().checkout(planId, options)`;
+only the server decides eligibility and reserves usage.
+
+```tsx
+<CouponField value={code} onChange={setCode} theme={{ font: 'jakarta' }} />
+<CheckoutButton planId={plan.id} couponCode={code || undefined}>Continue</CheckoutButton>
+<RefundRequestForm invoiceId={invoice.id} onRequested={setRefund} />
+```
+
+`RefundRequestForm` uses the provider's signed-in billing client, takes
+`invoiceId`, optional `apiUrl`, `onRequested`, `title`, `description`,
+`reasonLabel`, `submitLabel`, `successMessage`, and scoped `theme`, `design`,
+`className` and `style`. It submits only on explicit user action and reports
+**review requested**, never that funds were returned. Invoice ownership and
+refund eligibility are checked by the server.
+
+The `clerk`, `supabase` and `midnight` presets now use Plus Jakarta Sans. Font
+selection stays editable: use `font: 'manrope'`, `'jakarta'`, `'dm'`, a custom
+self-hosted font object, or `'default'` to inherit your application typography.
+Explicit `font: 'inter'` remains available for existing integrations.

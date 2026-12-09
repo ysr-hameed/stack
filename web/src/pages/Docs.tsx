@@ -1,4 +1,10 @@
-import { ArrowRight, ArrowUpRight, BookOpen, Search, Sparkles } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  Search,
+  Sparkles,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Seo } from '../components/Seo';
@@ -47,17 +53,28 @@ export default function Docs() {
               Documentation
             </h1>
             <p className="mt-1.5 max-w-[560px] text-[13px] leading-relaxed text-white/60">
-              Paddle-grade guides for auth + billing: concepts, endpoints, code in
-              TypeScript + cURL, and LLM-ready Markdown on every page.{' '}
-              <Link to="/admin" className="font-semibold text-white underline underline-offset-4">
+              Paddle-grade guides for auth + billing: concepts, endpoints, code
+              in TypeScript + cURL, and LLM-ready Markdown on every page.{' '}
+              <Link
+                to="/admin"
+                className="font-semibold text-white underline underline-offset-4"
+              >
                 Open admin →
               </Link>
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <a href="/llms.txt" className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-[12px] font-semibold text-white/80 hover:text-white hover:border-white/30 transition-colors">
-                <Sparkles className="size-3.5" /> llms.txt — every page, one file
+              <a
+                href="/llms.txt"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-[12px] font-semibold text-white/80 hover:text-white hover:border-white/30 transition-colors"
+              >
+                <Sparkles className="size-3.5" /> llms.txt — every page, one
+                file
               </a>
-              <Link to="/docs/quickstart" className="inline-flex items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-bold text-black hover:bg-white/85 transition-colors">
+              <Link
+                reloadDocument
+                to="/docs/quickstart"
+                className="inline-flex items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-bold text-black hover:bg-white/85 transition-colors"
+              >
                 Start in 5 steps <ArrowRight className="size-3.5" />
               </Link>
             </div>
@@ -81,8 +98,12 @@ export default function Docs() {
         {grouped.map(({ group, items }) => (
           <section key={group} className="min-w-0">
             <div className="flex items-center gap-2 px-1">
-              <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#9a9da8]">{group}</h2>
-              <span className="font-mono text-[11px] text-[#c6c9d2]">{items.length}</span>
+              <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#9a9da8]">
+                {group}
+              </h2>
+              <span className="font-mono text-[11px] text-[#c6c9d2]">
+                {items.length}
+              </span>
             </div>
             <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
               {items.map((s) => (
@@ -94,11 +115,19 @@ export default function Docs() {
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[14px] font-bold group-hover:underline">{s.title}</span>
-                        <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10.5px] font-bold text-[#63666f]">{s.level}</span>
+                        <span className="text-[14px] font-bold group-hover:underline">
+                          {s.title}
+                        </span>
+                        <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10.5px] font-bold text-[#63666f]">
+                          {s.level}
+                        </span>
                       </div>
-                      <p className="mt-1 text-[12.5px] leading-relaxed text-[#63666f] line-clamp-2">{s.excerpt}</p>
-                      <div className="mt-2 font-mono text-[11px] text-[#9a9da8]">/docs/{s.slug} · {s.readingMins} min</div>
+                      <p className="mt-1 text-[12.5px] leading-relaxed text-[#63666f] line-clamp-2">
+                        {s.excerpt}
+                      </p>
+                      <div className="mt-2 font-mono text-[11px] text-[#9a9da8]">
+                        /docs/{s.slug} · {s.readingMins} min
+                      </div>
                     </div>
                     <ArrowUpRight className="size-4 shrink-0 text-[#9a9da8] group-hover:text-black group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
                   </div>
@@ -115,13 +144,26 @@ export default function Docs() {
       </div>
 
       <div className="mt-8 flex flex-col sm:flex-row gap-2.5">
-        <Link to="/ui" className="flex-1 rounded-2xl bg-black p-5 text-white hover:bg-black/90 transition-colors">
+        <Link
+          to="/ui"
+          className="flex-1 rounded-2xl bg-black p-5 text-white hover:bg-black/90 transition-colors"
+        >
           <div className="text-[14px] font-bold">Prefer visuals?</div>
-          <div className="text-[12.5px] text-white/70 mt-0.5">Every component, live in the UI kit →</div>
+          <div className="text-[12.5px] text-white/70 mt-0.5">
+            Every component, live in the UI kit →
+          </div>
         </Link>
-        <a href="/llms.txt" className="flex-1 rounded-2xl border border-[#e4e6eb] bg-white p-5 hover:border-black transition-colors">
-          <div className="flex items-center gap-1.5 text-[14px] font-bold"><Sparkles className="size-4" /> Building with an agent?</div>
-          <div className="text-[12.5px] text-[#63666f] mt-0.5">Fetch /llms.txt — titles, excerpts + URLs for all {DOC_PAGES.length} pages.</div>
+        <a
+          href="/llms.txt"
+          className="flex-1 rounded-2xl border border-[#e4e6eb] bg-white p-5 hover:border-black transition-colors"
+        >
+          <div className="flex items-center gap-1.5 text-[14px] font-bold">
+            <Sparkles className="size-4" /> Building with an agent?
+          </div>
+          <div className="text-[12.5px] text-[#63666f] mt-0.5">
+            Fetch /llms.txt — titles, excerpts + URLs for all {DOC_PAGES.length}{' '}
+            pages.
+          </div>
         </a>
       </div>
     </div>

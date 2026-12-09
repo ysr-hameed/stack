@@ -12,13 +12,15 @@ type PaddleCheckoutEvent =
 
 type PaddleGlobal = {
   Environment: { set: (env: 'sandbox' | 'production') => void };
-  Initialize: (opts: { token: string }) => void;
+  Initialize: (opts: {
+    token: string;
+    eventCallback: (event: PaddleCheckoutEvent) => void;
+  }) => void;
   Checkout: {
     open: (opts: {
       transactionId: string;
       settings?: Record<string, unknown>;
     }) => void;
-    on?: (name: string, cb: (e: PaddleCheckoutEvent) => void) => void;
   };
 };
 
@@ -29,10 +31,12 @@ declare global {
 }
 
 let initPromise: Promise<void> | null = null;
+let initializedProject: string | undefined;
+const listeners = new Set<(event: PaddleCheckoutEvent) => void>();
 
 function loadScript(): Promise<void> {
   return new Promise((resolve, reject) => {
-    if (document.querySelector('script[src*="paddle/v2/paddle.js"]')) {
+    if (window.Paddle) {
       resolve();
       return;
     }
@@ -40,28 +44,45 @@ function loadScript(): Promise<void> {
     s.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
     s.async = true;
     s.onload = () => resolve();
-    s.onerror = () => reject(new Error('Failed to load Paddle.js'));
+    s.onerror = () => {
+      s.remove();
+      reject(new Error('Failed to load Paddle.js'));
+    };
     document.head.appendChild(s);
   });
 }
 
 /** Idempotent: load script + fetch client token + initialize. */
 export async function ensurePaddle(projectId?: string): Promise<void> {
-  if (initPromise) return initPromise;
+  if (initPromise) {
+    if (projectId !== initializedProject)
+      throw new Error('Reload checkout before switching projects.');
+    return initPromise;
+  }
+  initializedProject = projectId;
   initPromise = (async () => {
     await loadScript();
     const r = await getBillingConfig(projectId);
     if (!r.ok) throw new Error(r.error);
     if (!window.Paddle)
       throw new Error('Paddle.js loaded but Paddle global missing');
-    // Initialize is safe to call again; Paddle ignores duplicates.
+    // Paddle allows one initialization per page.
     // Paddle.js defaults to PRODUCTION — set env explicitly BEFORE Initialize,
     // or test_ tokens get `invalid_client_token` from the live hosts.
     window.Paddle.Environment.set(
       r.data.environment === 'production' ? 'production' : 'sandbox'
     );
-    window.Paddle.Initialize({ token: r.data.clientToken });
-  })();
+    window.Paddle.Initialize({
+      token: r.data.clientToken,
+      eventCallback: (event) => {
+        for (const listener of listeners) listener(event);
+      },
+    });
+  })().catch((error) => {
+    initPromise = null;
+    initializedProject = undefined;
+    throw error;
+  });
   return initPromise;
 }
 
@@ -78,15 +99,10 @@ export function openCheckout(
 }
 
 export function onCheckoutResult(
-  cb: (e: PaddleCheckoutEvent) => void
-): (() => void) | undefined {
-  if (!window.Paddle?.Checkout?.on) return undefined;
-  const handler = (e: PaddleCheckoutEvent) => cb(e);
-  window.Paddle.Checkout.on('checkout.completed', handler);
-  window.Paddle.Checkout.on('checkout.closed', handler);
-  window.Paddle.Checkout.on('checkout.error', handler);
+  cb: (event: PaddleCheckoutEvent) => void
+): () => void {
+  listeners.add(cb);
   return () => {
-    // Paddle v2 has no off() — listeners are fire-and-forget per page load.
-    // In practice this component lives on one page, so a no-op cleanup is fine.
+    listeners.delete(cb);
   };
 }

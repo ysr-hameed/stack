@@ -8,6 +8,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { getTransactionStatus } from '../lib/api';
+import { safeReturnUrl } from '../lib/return-url';
 
 type State =
   | { kind: 'verifying' }
@@ -20,7 +21,7 @@ export default function CheckoutSuccess() {
   const navigate = useNavigate();
   const txId = params.get('transaction_id');
   // Where the user came from — redirect back to that platform (e.g. an SDK app).
-  const origin = params.get('origin');
+  const origin = safeReturnUrl(params.get('origin'));
   const [state, setState] = useState<State>({ kind: 'verifying' });
   const [countdown, setCountdown] = useState(8);
 
@@ -49,7 +50,7 @@ export default function CheckoutSuccess() {
     } else {
       setState({
         kind: 'pending',
-        checkoutUrl: r.data.checkoutUrl,
+        checkoutUrl: safeReturnUrl(r.data.checkoutUrl),
         status: r.data.status,
       });
     }

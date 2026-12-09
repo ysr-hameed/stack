@@ -1,3 +1,4 @@
+import { ApiError } from '../lib/http';
 import type { PaddleConfig } from './paddle.service';
 
 export type BillingEnvironment = 'test' | 'live';
@@ -67,8 +68,9 @@ export async function resolveProjectEnvironment(
 ): Promise<BillingEnvironment> {
   try {
     const row = env.AUTH_DB
-      ? await env.AUTH_DB
-          .prepare('SELECT environment FROM projects WHERE id = ? LIMIT 1')
+      ? await env.AUTH_DB.prepare(
+          'SELECT environment FROM projects WHERE id = ? LIMIT 1'
+        )
           .bind(projectId)
           .first<{ environment: BillingEnvironment }>()
       : null;
@@ -94,8 +96,9 @@ export async function resolveProjectEnvironment(
         return data.environment;
       }
     } catch {
-      // Fall back to the explicitly configured safe default.
+      // Do not accidentally issue sandbox access when a live lookup fails.
     }
+    throw new ApiError(503, 'Project billing environment is unavailable');
   }
 
   return getDefaultBillingEnvironment(env);

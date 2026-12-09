@@ -97,21 +97,21 @@ export default function Projects() {
     <div className="min-w-0">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
         <div>
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[.18em] text-[#65766d]">
-            Your workspace
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[.18em] text-[#637080]">
+            Product portfolio
           </p>
           <h1 className="text-3xl sm:text-4xl font-medium tracking-[-1.5px]">
             Projects
-            <span className="ml-3 text-lg text-[#8b9c90]">
+            <span className="ml-3 text-lg text-[#8796a8]">
               {projects?.length ?? '…'}
             </span>
           </h1>
-          <p className="mt-3 text-sm text-[#65766d]">
-            A home for every product you’re building.
+          <p className="mt-3 text-sm text-[#637080]">
+            Manage customers, authentication and revenue across your products.
           </p>
         </div>
         <Button
-          className="bg-[#20583e]! hover:bg-[#17452f]! rounded-xl! h-11! px-5!"
+          className="bg-[#314b67]! hover:bg-[#203b57]! rounded-xl! h-11! px-5!"
           onClick={() => {
             setShowNew(true);
             setMutError(null);
@@ -121,21 +121,21 @@ export default function Projects() {
           Create project
         </Button>
       </div>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y border-[#dce5df] py-4">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-y border-[#dfe5eb] py-4">
         <div className="relative w-full sm:w-72">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#75857b]" />
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#637080]" />
           <input
             aria-label="Search projects"
             placeholder="Find a project…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="h-11 w-full rounded-xl border border-[#dce5df] bg-white pl-10 pr-4 text-base sm:text-sm outline-none focus:ring-2 focus:ring-[#20583e]/30"
+            className="h-11 w-full rounded-xl border border-[#dfe5eb] bg-white pl-10 pr-4 text-base sm:text-sm outline-none focus:ring-2 focus:ring-[#314b67]/30"
           />
         </div>
         <button
           type="button"
           onClick={() => void load()}
-          className="flex items-center gap-2 rounded-lg px-3 py-3 text-xs font-medium text-[#52685c] hover:bg-[#e6eee8]"
+          className="flex items-center gap-2 rounded-lg px-3 py-3 text-xs font-medium text-[#4d6075] hover:bg-[#e9eef5]"
         >
           <RefreshCw className="size-3.5" />
           Refresh projects
@@ -175,11 +175,11 @@ export default function Projects() {
           {filtered.map((p) => (
             <Card
               key={p.id}
-              className="flex flex-col overflow-hidden rounded-2xl! border-[#dce5df]! shadow-none! transition-shadow hover:shadow-md!"
+              className="flex flex-col overflow-hidden rounded-2xl! border-[#dfe5eb]! shadow-none! transition-shadow hover:shadow-md!"
             >
               <CardHeader>
                 <div className="flex items-start justify-between gap-2">
-                  <div className="size-9 rounded-xl bg-[#e6eee8] text-[#20583e] flex items-center justify-center text-[13px] font-extrabold ring-1 ring-black/10">
+                  <div className="size-9 rounded-xl bg-[#e9eef5] text-[#314b67] flex items-center justify-center text-[13px] font-extrabold ring-1 ring-black/10">
                     {p.name[0]?.toUpperCase()}
                   </div>
                   <Badge tone="mono">{p.userCount ?? '—'} users</Badge>

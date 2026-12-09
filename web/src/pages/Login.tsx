@@ -4,7 +4,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Seo } from '../components/Seo';
 import { Logo } from '../components/marketing';
 import { Alert, Button, Input, Label } from '../components/ui';
-import { AUTH_URL, forgotPassword } from '../lib/api';
+import { forgotPassword } from '../lib/api';
 import { useAuth } from '../store/auth';
 
 const POINTS = [
@@ -52,49 +52,44 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-black flex flex-col lg:grid lg:grid-cols-[1fr_1.05fr] overflow-x-clip">
+    <div className="login-shell min-h-screen bg-white text-[#202c39] flex flex-col lg:grid lg:grid-cols-[1fr_1.05fr] overflow-x-clip">
       <Seo
         title="Sign in"
         description="Sign in to the SlyxUp admin panel to manage projects, users, keys, domains and billing."
         path="/login"
         robots="noindex, follow"
       />
-      {/* Brand panel */}
-      <div className="relative overflow-hidden bg-[#050505] text-white flex flex-col justify-between p-6 sm:p-12 min-h-[300px] lg:min-h-screen min-w-0">
-        <div className="absolute inset-0 bg-dots pointer-events-none" />
-        <Link to="/" className="relative flex items-center gap-2.5 w-fit">
-          <Logo size={32} />
-          <span className="text-[14px] font-semibold">SlyxUp</span>
+      <aside className="login-brand-panel">
+        <Link to="/" className="login-wordmark">
+          <Logo size={36} />
+          <span>SlyxUp / Workspace</span>
         </Link>
-        <div className="relative my-8 lg:my-0 min-w-0 rise rise-1">
-          <h1 className="font-display text-[30px] sm:text-[46px] font-bold leading-[1.0] text-balance">
-            Run every project from one chair.
+        <div className="login-intro">
+          <span className="login-eyebrow">Your platform, in focus</span>
+          <h1>
+            A clear view.
+            <br />A little more control.
           </h1>
-          <p className="mt-4 max-w-[420px] text-[14px] leading-relaxed text-white/55">
-            Sign in with your{' '}
-            <span className="font-mono text-[12.5px] text-white/85">
-              {AUTH_URL.replace('https://', '')}
-            </span>{' '}
-            account. Everything behind this wall is live API — no demo data.
+          <p>
+            One workspace for your products, the people using them, and the
+            business you’re building.
           </p>
-          <ul className="mt-6 space-y-2.5">
-            {POINTS.map((p) => (
-              <li
-                key={p}
-                className="flex items-center gap-2.5 text-[13.5px] font-medium text-white/75"
-              >
-                <span className="flex size-5 items-center justify-center rounded-full border border-white/20 shrink-0">
-                  <Check className="size-3" />
-                </span>
-                {p}
-              </li>
+          <div className="login-feature-list">
+            {POINTS.map((point) => (
+              <div key={point}>
+                <Check className="size-4" />
+                {point}
+              </div>
             ))}
-          </ul>
+          </div>
         </div>
-        <div className="relative font-mono text-[11px] text-white/35">
-          HttpOnly sessions · PBKDF2 hashing · rate limits
+        <div className="login-bottom">
+          <span>Built for people who build.</span>
+          <Link reloadDocument to="/docs">
+            Explore the docs ↗
+          </Link>
         </div>
-      </div>
+      </aside>
 
       {/* Form panel */}
       <div className="relative flex items-center justify-center bg-[#fafafa] px-4 sm:px-8 py-10 lg:py-0 min-w-0">
@@ -107,6 +102,7 @@ export default function Login() {
               <>
                 Sign in to open your projects.{' '}
                 <Link
+                  reloadDocument
                   to="/docs"
                   className="font-medium text-black underline underline-offset-4"
                 >

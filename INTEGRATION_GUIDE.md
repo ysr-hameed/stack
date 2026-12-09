@@ -435,10 +435,9 @@ curl -X POST "$BILLING_URL/v1/admin/plans" \
 
 `plan.json` contains `projectId`, `name`, integer `amount` in currency minor units,
 `currency`, `interval` (`month`/`year`), optional `trialDays`, `features`,
-`isPopular`, `isActive`, and `sortOrder`. PATCH `/v1/admin/plans/:id` updates
-metadata. POST `/v1/admin/plans/:id/sync` creates a new provider price in the
-current test/live environment, including its trial period. Sync after changing
-price, currency, interval or trial terms; existing subscriptions retain their
+`isPopular`, `isActive`, and `sortOrder`. PATCH `/v1/admin/plans/:id` updates metadata and creates a matching
+provider price when checkout terms change. POST `/v1/admin/plans/:id/sync` creates a new provider price in the
+current test/live environment, including its trial period. Sync after switching environments or repairing an old mapping; existing subscriptions retain their
 provider contract. DELETE `/v1/admin/plans/:id` archives the plan idempotently,
 stopping new purchases while retaining subscriptions and invoice history.
 
@@ -451,3 +450,43 @@ manual reconciliation in Paddle before another attempt; do not blindly retry
 money movement. The queue never includes raw credentials in the actor field.
 Revenue stats separate trials from paying subscriptions and aggregate currency
 amounts separately; do not add different currencies together.
+
+## Promotions and complimentary access
+
+Create coupons with `BillingAdminClient.createCoupon` or POST
+`/v1/admin/coupons` using the project secret key on your server. JSON fields:
+`projectId`, alphanumeric `code` (1–32 characters), `type` (`percentage` or
+`flat`), positive integer `amount`, `currency` for flat discounts, optional
+`maxRedemptions`, `perUserLimit` (default 1), `planIds`, `userIds`, and ISO
+`expiresAt`. Empty plan/user arrays mean all within the authorized project.
+Percentages cannot exceed 100. Flat amounts use currency minor units. Current
+coupons discount the initial purchase only; they do not recur on renewals.
+Codes are unique per project and test/live environment. Archived codes remain
+reserved to preserve historical attribution.
+
+Consumers pass `couponCode` to `BillingClient.checkout` or `CheckoutButton`.
+The server atomically checks expiry, active state, currency, allowed plans and
+users, and both total/per-user counts before creating the Paddle transaction.
+Provider checkout codes are disabled for these discounts so public entry cannot
+bypass your controls. In-progress reservations count toward limits. A provider
+timeout does not release capacity because the checkout may still complete;
+reconcile its provider transaction before changing usage. The administration
+list calls this `reservedCount`, not completed or paid redemptions.
+
+Grant complimentary features with POST `/v1/admin/grants` or `grantAccess`:
+`projectId`, `userId`, `planId`, optional ISO `startsAt`, required ISO `expiresAt`,
+and a `reason`. The target must belong to the project and the plan must be
+active. A grant lasts at most 366 days and never creates a charge, invoice, or
+provider subscription. GET `/v1/admin/grants?projectId=…&userId=…` lists grants;
+DELETE `/v1/admin/grants/:id` revokes one. Entitlements include features only
+while the grant is current, not revoked, and matches the project's environment.
+If a subscription also qualifies, features are combined. Enforce entitlements
+on your backend; hiding a button is not authorization.
+
+The admin's user detail → **Billing & access** shows customer subscriptions,
+recent invoices, and grants, and provides a timed-access form. Billing →
+**Customer care** provides coupon creation/archive and refund review. Operator
+management endpoints are session/key protected and exempt from the shared IP
+request budget; login, verification and consumer payment actions keep their
+abuse protections. Access to refunds and revenue requires project owner/admin
+membership, not merely being signed in.

@@ -43,12 +43,29 @@ export interface Invoice {
   billedAt: string | null;
 }
 
+export interface RefundRequest {
+  id: string;
+  userId: string;
+  projectId: string;
+  invoiceId: string;
+  amount: number;
+  currency: string;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected' | 'completed' | 'failed';
+  adminNote: string | null;
+  requestedAt: string | null;
+  decidedAt: string | null;
+  refundedAt: string | null;
+}
+
 export interface CheckoutResult {
   transactionId: string;
   checkoutUrl: string;
 }
 
 export interface CheckoutOptions {
+  /** Project coupon code; eligibility and usage limits are verified server-side. */
+  couponCode?: string;
   /** Return target carried through payment → success page (e.g. your app URL).
    *  Without it the buyer lands on the SlyxUp dashboard after paying. */
   origin?: string;
@@ -94,6 +111,22 @@ export class BillingClient {
     this.apiUrl = normalizeApiUrl(raw);
     this.publishableKey = options.publishableKey;
     this.getToken = options.getToken;
+  }
+
+  async listRefunds(): Promise<RefundRequest[]> {
+    return (await this.req<{ refunds: RefundRequest[] }>('/v1/billing/refunds'))
+      .refunds;
+  }
+  async requestRefund(
+    invoiceId: string,
+    reason: string
+  ): Promise<RefundRequest> {
+    return (
+      await this.req<{ refund: RefundRequest }>('/v1/billing/refunds', {
+        method: 'POST',
+        body: JSON.stringify({ invoiceId, reason }),
+      })
+    ).refund;
   }
 
   private readonly pendingReads = new Map<string, Promise<unknown>>();
@@ -193,6 +226,7 @@ export class BillingClient {
       method: 'POST',
       body: JSON.stringify({
         planId,
+        ...(opts?.couponCode ? { couponCode: opts.couponCode } : {}),
         ...(opts?.origin ? { origin: opts.origin } : {}),
         // successUrl is legacy/ignored by the server for link building.
         ...(opts?.successUrl ? { successUrl: opts.successUrl } : {}),

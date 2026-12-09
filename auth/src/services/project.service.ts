@@ -118,8 +118,28 @@ export async function listProjects(
 }
 
 export async function getProject(env: { DB: D1Database }, projectId: string) {
+  return getDb(env)
+    .select()
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .get();
+}
+
+export async function getProjectSummary(
+  env: { DB: D1Database },
+  projectId: string
+) {
   const db = getDb(env);
-  return db.select().from(projects).where(eq(projects.id, projectId)).get();
+  return db
+    .select({
+      ...getTableColumns(projects),
+      userCount: sql<number>`(select count(*) from users u where u.project_id = ${projects.id} and u.deleted_at is null)`,
+      keyCount: sql<number>`(select count(*) from api_keys k where k.project_id = ${projects.id})`,
+      domainCount: sql<number>`(select count(*) from project_domains d where d.project_id = ${projects.id})`,
+    })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .get();
 }
 
 export async function isProjectMember(

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 
-import { eq } from 'drizzle-orm';
+import { count, eq, sql } from 'drizzle-orm';
 import { getDb } from '../lib/db';
 import { invoices, plans, subscriptions } from '../lib/schema';
 import type { Env } from '../middleware/auth';
@@ -25,21 +25,24 @@ app.get('/', async (c) => {
   const [subs, invs, planRows] = await Promise.all([
     db
       .select({
-        id: subscriptions.id,
         planId: subscriptions.planId,
         status: subscriptions.status,
+        quantity: count(),
       })
       .from(subscriptions)
       .where(eq(subscriptions.projectId, projectId))
+      .groupBy(subscriptions.planId, subscriptions.status)
       .all(),
     db
       .select({
-        amount: invoices.amount,
+        amount: sql<number>`sum(${invoices.amount})`,
+        quantity: count(),
         currency: invoices.currency,
         status: invoices.status,
       })
       .from(invoices)
       .where(eq(invoices.projectId, projectId))
+      .groupBy(invoices.status, invoices.currency)
       .all(),
     db
       .select({
@@ -63,30 +66,31 @@ app.get('/', async (c) => {
     canceled: 0,
   };
   for (const s of subs) {
-    if (s.status in byStatus) byStatus[s.status] += 1;
-    else byStatus[s.status] = (byStatus[s.status] ?? 0) + 1;
+    if (s.status in byStatus) byStatus[s.status] += s.quantity;
+    else byStatus[s.status] = (byStatus[s.status] ?? 0) + s.quantity;
   }
-  const paying = byStatus.active ?? 0;
+  let paying = 0;
 
   const planById = new Map(planRows.map((p) => [p.id, p]));
   const subsByPlan = new Map<string, number>();
   const mrrByCurrency: Record<string, number> = {};
   for (const s of subs) {
     if (s.status !== 'active') continue;
-    subsByPlan.set(s.planId, (subsByPlan.get(s.planId) ?? 0) + 1);
+    subsByPlan.set(s.planId, (subsByPlan.get(s.planId) ?? 0) + s.quantity);
     const plan = planById.get(s.planId);
     if (!plan) continue;
+    if (plan.amount > 0) paying += s.quantity;
     const monthly =
       plan.interval === 'year' ? Math.round(plan.amount / 12) : plan.amount;
     const cur = plan.currency || 'USD';
-    mrrByCurrency[cur] = (mrrByCurrency[cur] ?? 0) + monthly;
+    mrrByCurrency[cur] = (mrrByCurrency[cur] ?? 0) + monthly * s.quantity;
   }
 
   const revenueByCurrency: Record<string, number> = {};
   let paidCount = 0;
   for (const inv of invs) {
     if (inv.status !== 'paid') continue;
-    paidCount += 1;
+    paidCount += inv.quantity;
     const cur = inv.currency || 'USD';
     revenueByCurrency[cur] = (revenueByCurrency[cur] ?? 0) + inv.amount;
   }
@@ -94,13 +98,17 @@ app.get('/', async (c) => {
   return c.json({
     ok: true,
     stats: {
-      subscribers: { ...byStatus, total: subs.length, paying },
+      subscribers: {
+        ...byStatus,
+        total: subs.reduce((total, row) => total + row.quantity, 0),
+        paying,
+      },
       revenue: {
         byCurrency: revenueByCurrency,
         paidCount,
-        invoiceCount: invs.length,
+        invoiceCount: invs.reduce((total, row) => total + row.quantity, 0),
       },
-      mrr: { byCurrency: mrrByCurrency },
+      mrr: { byCurrency: mrrByCurrency, estimated: true },
       plans: planRows.map((p) => ({
         planId: p.id,
         name: p.name,

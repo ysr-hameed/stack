@@ -89,3 +89,31 @@ try {
   assert.equal((await db.prepare("SELECT status FROM subscriptions WHERE id='sub'").first()).status,'active');
   console.log('PASS real D1: webhook signature, out-of-order events, stale lease recovery and concurrent duplicate delivery');
 } finally { await billing.dispose(); }
+
+const couponsPath = await bundle('billing-coupon-limits', `
+import { reserveCoupon } from './billing/src/services/coupon.service';
+export default {async fetch(req, env) {
+ try { return Response.json({id:await reserveCoupon(env, await req.json())}); }
+ catch (error) { return Response.json({error:error.message}, {status:error.status || 500}); }
+}};`);
+const couponRuntime = runtime({workers:[{name:'coupon-limits',modules:true,scriptPath:couponsPath,compatibilityDate:'2025-07-18',d1Databases:['DB']}]});
+try {
+  const db = await couponRuntime.getD1Database('DB');
+  await migrate(db, `${root}billing/migrations`);
+  await db.prepare("INSERT INTO plans (id,project_id,name,paddle_price_id,amount,currency,interval,trial_days,features,is_popular,is_active,sort_order,created_at,updated_at) VALUES ('plan','project','Pro','pri_fixture',1000,'USD','month',0,'[]',0,1,0,1,1)").run();
+  await db.prepare("INSERT INTO coupons (id,project_id,environment,code,paddle_discount_id,type,amount,max_redemptions,per_user_limit,created_at) VALUES ('coupon','project','test','LIMITED','dsc_fixture','percentage',10,3,1,1)").run();
+  for (let i=0;i<12;i++) await db.prepare('INSERT INTO checkout_intents (id,user_id,project_id,plan_id,paddle_customer_id,created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(`intent-${i}`,`user-${i}`,'project','plan','ctm_fixture',1).run();
+  const redeem = (i, overrides={}) => couponRuntime.dispatchFetch('https://billing.example/reserve', {method:'POST',body:JSON.stringify({code:'LIMITED',projectId:'project',environment:'test',userId:`user-${i}`,planId:'plan',currency:'USD',checkoutIntentId:`intent-${i}`,...overrides})});
+  const concurrent = await Promise.all(Array.from({length:10},(_,i)=>redeem(i)));
+  assert.equal(concurrent.filter(r=>r.status===200).length,3,'global capacity must remain exact under concurrent writes');
+  assert.equal((await redeem(10,{environment:'live'})).status,400,'test coupons must not work in live');
+  await db.prepare('DELETE FROM coupon_redemptions').run();
+  const perUser = await Promise.all(Array.from({length:10},(_,i)=>redeem(i,{userId:'same-user'})));
+  assert.equal(perUser.filter(r=>r.status===200).length,1,'per-user limit must survive simultaneous checkouts');
+  await db.prepare('DELETE FROM coupon_redemptions').run();
+  await db.prepare("UPDATE coupons SET user_ids='[\"eligible\"]'").run();
+  assert.equal((await redeem(11)).status,409,'user allowlist must be enforced in the atomic reservation');
+  await db.prepare("UPDATE coupons SET user_ids='[]', expires_at=1").run();
+  assert.equal((await redeem(11)).status,409,'expired coupon must fail');
+  console.log('PASS real D1: coupon global/per-user concurrency, environment, user allowlist and expiry');
+} finally { await couponRuntime.dispose(); }

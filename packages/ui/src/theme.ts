@@ -321,11 +321,11 @@ export const THEME_PRESETS: Record<string, SlyxUpTheme> = {
     primary: 'ink',
     density: 'comfortable',
   },
-  /** Clerk-style: indigo accent, Inter, gradient primaries. */
+  /** Clerk-style: indigo accent, Plus Jakarta Sans, gradient primaries. */
   clerk: {
     mode: 'auto',
     accent: 'blue',
-    font: 'inter',
+    font: 'jakarta',
     radius: 8,
     primary: 'accent',
     density: 'comfortable',
@@ -334,7 +334,7 @@ export const THEME_PRESETS: Record<string, SlyxUpTheme> = {
   supabase: {
     mode: 'auto',
     accent: 'emerald',
-    font: 'inter',
+    font: 'jakarta',
     radius: 6,
     primary: 'accent',
     density: 'compact',
@@ -361,7 +361,7 @@ export const THEME_PRESETS: Record<string, SlyxUpTheme> = {
   midnight: {
     mode: 'dark',
     accent: 'cyan',
-    font: 'inter',
+    font: 'jakarta',
     radius: 10,
     primary: 'accent',
     density: 'compact',

@@ -7,13 +7,101 @@ import { AUTH_URL, BILLING_URL } from '../lib/api';
 export function DocBody({ slug }: { slug: string }) {
   return (
     <div className="docs-prose max-w-none space-y-4">
+      {slug === 'billing-management' && (
+        <>
+          <h2 id="authorization">Manage billing securely from your server</h2>
+          <p>
+            Use BillingAdminClient with a project secret key. Browser
+            administrators use their verified owner/admin session; secret keys
+            must never enter client bundles. The same project boundary protects
+            plans, earnings, customer records, grants, coupons and refund
+            review.
+          </p>
+          <CodeBlock
+            title="Server-side billing"
+            code={`import { BillingAdminClient } from '@slyxup/core';
+const billing = new BillingAdminClient({
+  projectId: process.env.SLYXUP_PROJECT_ID!,
+  secretKey: process.env.SLYXUP_SECRET_KEY!,
+});
+const plans = await billing.listPlans();
+const stats = await billing.getStats();
+await billing.createCoupon({ code: 'WELCOME20', type: 'percentage',
+  amount: 20, maxRedemptions: 100, perUserLimit: 1 });`}
+          />
+          <h2 id="plans">Plans and provider prices</h2>
+          <p>
+            Create plans from JSON with createPlan. updatePlan synchronizes
+            changed checkout terms before saving. syncPlan repairs older
+            mappings or creates the matching price after switching environments,
+            including trial days. archivePlan stops new checkouts while
+            preserving invoices and existing subscribers.
+          </p>
+          <h2 id="coupons">Coupon eligibility and limits</h2>
+          <p>
+            Coupons support percentage or fixed amounts, expiry, plan/user
+            allowlists and total/per-user limits. Reservations are atomic in D1
+            and remain counted after uncertain provider failures. Codes apply to
+            the initial checkout only. The UI explicitly displays reserved
+            checkouts rather than claiming they are paid redemptions.
+          </p>
+          <h2 id="grants">Timed complimentary access</h2>
+          <p>
+            grantAccess accepts userId, planId, expiresAt and reason. The target
+            must belong to the project. Grants last at most 366 days, are
+            environment-scoped, and are combined with paid entitlements while
+            current. revokeGrant ends access immediately. They never inflate
+            revenue.
+          </p>
+          <h2 id="refunds">Review refunds with truthful status</h2>
+          <p>
+            listRefunds and reviewRefund submit provider-backed decisions.
+            Status approved means awaiting provider confirmation; completed
+            means confirmed. Do not retry ambiguous money movements blindly.
+            Customer detail → Billing & access and Billing → Customer care
+            expose these operations in the admin.
+          </p>
+          <p>
+            Download this guide as Markdown for the complete integration recipes
+            and typed SDK reference.
+          </p>
+        </>
+      )}
+      {slug === 'backups' && (
+        <>
+          <h2 id="schedule">Weekly exports with restore verification</h2>
+          <p>
+            The database-backups GitHub workflow runs Sundays at 03:00 UTC
+            (08:30 India time). It exports both live D1 databases, restores them
+            into isolated SQLite, validates integrity and foreign keys, uploads
+            compressed dumps to a private R2 bucket and downloads them again to
+            verify SHA-256 checksums.
+          </p>
+          <h2 id="manual">Run a manual backup</h2>
+          <p>
+            Choose Run manual backup in the admin sidebar, then Run workflow on
+            GitHub. Repository write access is required. Existing Cloudflare
+            credentials stay in GitHub secrets; no token enters the browser.
+          </p>
+          <h2 id="recovery">Recover deliberately</h2>
+          <p>
+            Download a timestamped dump and its manifest, verify the checksum,
+            decompress and import into a new isolated D1 database before
+            considering production restoration. These are independent database
+            snapshots; KV, Worker secrets and other R2 objects are not included.
+            Retention is indefinite unless an explicit lifecycle policy is
+            configured. Keep the bucket private.
+          </p>
+        </>
+      )}
+
       {slug === 'introduction' && (
         <>
           <h2 id="what">What SlyxUp Stack is</h2>
           <p>
             Open-source auth and billing on Cloudflare — MIT licensed,
-            self-hostable in about a minute. Three deployables, two SDKs, one
-            admin panel:
+            self-hostable with documented deployment steps. Three deployables,
+            two SDKs, one admin panel:
           </p>
           <ul>
             <li>
@@ -34,8 +122,8 @@ export function DocBody({ slug }: { slug: string }) {
             </li>
             <li>
               <b>SDKs</b> — <code className="inline">@slyxup/core</code>{' '}
-              (headless client) + <code className="inline">@slyxup/ui</code> (15
-              components).
+              (headless client) + <code className="inline">@slyxup/ui</code>{' '}
+              (editable authentication, billing and account components).
             </li>
           </ul>
           <Callout tone="info" title="The one rule to remember">
@@ -244,7 +332,9 @@ export function DocBody({ slug }: { slug: string }) {
 
       {slug === 'ui-kit' && (
         <>
-          <h2 id="components">Fifteen components, three layouts</h2>
+          <h2 id="components">
+            Authentication, billing and settings components
+          </h2>
           <p>
             Styles self-inject; theme with{' '}
             <code className="inline">applyTheme()</code> or CSS variables on{' '}
@@ -1396,8 +1486,8 @@ export function DocBody({ slug }: { slug: string }) {
             Reproduce with <code className="inline">curl -v</code>, paste{' '}
             <code className="inline">{'{ ok: false, error }'}</code> + status
             into an issue at{' '}
-            <code className="inline">github.com/slyxup/stack</code>. Never paste
-            tokens, cookies, reset links or secret keys.
+            <code className="inline">github.com/ysr-hameed/stack</code>. Never
+            paste tokens, cookies, reset links or secret keys.
           </p>
         </>
       )}

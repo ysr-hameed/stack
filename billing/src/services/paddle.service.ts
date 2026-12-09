@@ -241,11 +241,13 @@ export async function createCheckout(
   priceId: string,
   customerId: string,
   paymentLinkUrl: string,
-  customData: CheckoutCustomData
+  customData: CheckoutCustomData,
+  discountId?: string
 ): Promise<{ checkoutUrl: string; transactionId: string }> {
   const body = {
     items: [{ price_id: priceId, quantity: 1 }],
     customer_id: customerId,
+    ...(discountId ? { discount_id: discountId } : {}),
     custom_data: customData,
     checkout: { url: paymentLinkUrl },
   };
@@ -409,4 +411,33 @@ export async function verifyWebhookSignature(
     return 'signature mismatch';
 
   return null;
+}
+
+/** Discounts are server-applied only; public checkout codes would bypass Stack's per-user limits. */
+export async function createManagedDiscount(
+  config: PaddleConfig,
+  input: {
+    description: string;
+    type: 'percentage' | 'flat';
+    amount: number;
+    currency?: string;
+    expiresAt?: string;
+    maxRedemptions?: number;
+  }
+) {
+  return paddleFetch<{ id: string }>(config, 'POST', '/discounts', {
+    description: input.description,
+    type: input.type,
+    amount: String(input.amount),
+    currency_code: input.currency,
+    enabled_for_checkout: false,
+    recur: false,
+    usage_limit: input.maxRedemptions ?? null,
+    expires_at: input.expiresAt ?? null,
+  });
+}
+export async function archiveManagedDiscount(config: PaddleConfig, id: string) {
+  return paddleFetch(config, 'PATCH', `/discounts/${encodeURIComponent(id)}`, {
+    status: 'archived',
+  });
 }

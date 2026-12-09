@@ -21,3 +21,14 @@ Auth migration `0014_fresh_masque.sql`:
 
 Auth migration `0015_rapid_weapon_omega.sql`:
 - `users_email_lower_project_idx`: expression index on `(lower(email), project_id)` serving the sign-in hot path, which can't use the case-sensitive unique index.
+
+## Billing management extension (migration 0006)
+
+Billing owns `access_grants`, `coupons`, and `coupon_redemptions` in its separate
+D1. Grants index project/user/environment and reference plans without deleting
+financial history. Coupons have a unique project/environment/code index and
+JSON allowlists; redemptions reference coupons and checkout intents, with a
+unique intent and indexed coupon/user usage. A conditional `INSERT … SELECT`
+checks capacity and inserts the reservation in one SQLite write. This prevents
+concurrent checkouts from exceeding a coupon's global or per-user allowance.
+Auth owns the authoritative project membership and user association checks.

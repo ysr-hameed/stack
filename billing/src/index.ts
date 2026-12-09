@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { getDb } from './lib/db';
 import { ApiError } from './lib/http';
@@ -8,7 +9,10 @@ import type { Env } from './middleware/auth';
 import { csrfMiddleware } from './middleware/csrf';
 import adminRoute from './routes/admin';
 import checkoutRoute from './routes/checkout';
+import couponsRoute from './routes/coupons';
+import customersRoute from './routes/customers';
 import entitlementsRoute from './routes/entitlements';
+import grantsRoute from './routes/grants';
 import invoicesRoute from './routes/invoices';
 import plansRoute from './routes/plans';
 import refundsRoute, { adminRefunds } from './routes/refunds';
@@ -52,7 +56,6 @@ app.use('*', async (c, next) => {
   if (
     origin === 'https://slyxup.com' ||
     origin === 'https://www.slyxup.com' ||
-    origin.endsWith('.pages.dev') ||
     origin.endsWith('.slyxup.com')
   )
     allow = true;
@@ -118,6 +121,16 @@ app.use('*', async (c, next) => {
   for (const [k, v] of Object.entries(corsHeaders)) c.res.headers.set(k, v);
 });
 
+// Bound JSON/form bodies before middleware parses them. Signed webhooks retain
+// their own 1 MiB limit in the webhook router.
+const boundedBody = bodyLimit({
+  maxSize: 64 * 1024,
+  onError: (c) => c.json({ ok: false, error: 'Request body too large' }, 413),
+});
+app.use('/v1/*', (c, next) =>
+  c.req.path.startsWith('/v1/webhooks/') ? next() : boundedBody(c, next)
+);
+
 // CSRF protection on mutation routes (webhooks exempt — HMAC-signed).
 app.use('/v1/*', csrfMiddleware);
 
@@ -126,7 +139,11 @@ app.use('/v1/*', csrfMiddleware);
 // strict budgets; this is a global backstop with billing-specific budgets.
 app.use('/v1/*', async (c, next) => {
   // Webhooks are signature-validated and high-volume — skip global limiter.
-  if (new URL(c.req.url).pathname.startsWith('/v1/webhooks/')) {
+  if (
+    c.req.path.startsWith('/v1/webhooks/') ||
+    c.req.path.startsWith('/v1/admin/') ||
+    c.req.path === '/v1/billing/stats'
+  ) {
     await next();
     return;
   }
@@ -490,6 +507,9 @@ async function isTransactionCompleted(
 }
 
 app.route('/v1/admin/plans', adminRoute);
+app.route('/v1/admin/coupons', couponsRoute);
+app.route('/v1/admin/customers', customersRoute);
+app.route('/v1/admin/grants', grantsRoute);
 app.route('/v1/admin/refunds', adminRefunds);
 app.route('/v1/billing/plans', plansRoute);
 app.route('/v1/billing/checkout', checkoutRoute);

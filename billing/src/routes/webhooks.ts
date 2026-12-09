@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 
-import { and, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { bodyLimit } from 'hono/body-limit';
+import { timingSafeEqualStr } from '../lib/crypto';
 import { getDb } from '../lib/db';
 import {
   checkoutIntents,
@@ -437,12 +438,22 @@ const app = new Hono<{
     PADDLE_WEBHOOK_SECRET?: string;
     PADDLE_API_KEY?: string;
     PADDLE_ENVIRONMENT?: string;
+    BILLING_ADMIN_SECRET?: string;
   };
 }>();
 app.use('/paddle', bodyLimit({ maxSize: 1024 * 1024 }));
 
 // GET /v1/webhooks/status — check if webhooks have been received (diagnostic)
 app.get('/status', async (c) => {
+  const supplied = c.req.header('Authorization')?.replace(/^Bearer /, '');
+  if (
+    c.req.header('Origin') ||
+    !supplied ||
+    !c.env.BILLING_ADMIN_SECRET ||
+    !timingSafeEqualStr(supplied, c.env.BILLING_ADMIN_SECRET)
+  )
+    return c.json({ ok: false, error: 'Forbidden' }, 403);
+  c.header('Cache-Control', 'no-store');
   const db = getDb(c.env);
   const hasSecret = getPaddleWebhookSecrets(c.env).length > 0;
   const recentEvents = await db
@@ -452,17 +463,17 @@ app.get('/status', async (c) => {
       occurredAt: webhookEvents.occurredAt,
     })
     .from(webhookEvents)
-    .orderBy(webhookEvents.occurredAt)
+    .orderBy(desc(webhookEvents.occurredAt))
     .limit(5)
     .all();
   const totalEvents = await db
-    .select({ count: webhookEvents.id })
+    .select({ count: count() })
     .from(webhookEvents)
-    .all();
+    .get();
   return c.json({
     ok: true,
     webhookConfigured: hasSecret,
-    totalEvents: totalEvents.length,
+    totalEvents: totalEvents?.count ?? 0,
     recentEvents,
     webhookUrl: `${new URL(c.req.url).origin}/v1/webhooks/paddle`,
   });

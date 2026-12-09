@@ -4,6 +4,7 @@ import { SlyxupClient } from '@slyxup/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { injectStyles } from '../../styles';
 
+/** @deprecated Use the session-authenticated hosted admin or server-side management APIs. Never serialize secret keys into React props. */
 export interface AdminPanelProps {
   /** Secret key — sk_xxx */
   secretKey: string;

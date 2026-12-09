@@ -19,7 +19,7 @@ import {
 } from '../services/paddle.service';
 
 // ── /v1/admin/plans — CRUD guarded by BILLING_ADMIN_SECRET bearer token ──
-const app = new Hono<{ Bindings: Env['Bindings'] }>();
+const app = new Hono<Env>();
 
 app.use('*', requireAdmin);
 
@@ -42,7 +42,9 @@ app.post('/', zValidator('json', planCreateSchema), async (c) => {
   const db = getDb(c.env);
 
   let paddlePriceId = body.paddlePriceId;
-  const environment = await resolveProjectEnvironment(c.env, body.projectId);
+  const environment =
+    c.get('environment') ??
+    (await resolveProjectEnvironment(c.env, body.projectId));
   let paddleTestPriceId = body.paddleTestPriceId;
   let paddleLivePriceId = body.paddleLivePriceId;
 
@@ -69,6 +71,9 @@ app.post('/', zValidator('json', planCreateSchema), async (c) => {
     }
   }
 
+  if (environment === 'live') paddleLivePriceId ||= paddlePriceId;
+  else paddleTestPriceId ||= paddlePriceId;
+
   const created = await db
     .insert(plans)
     .values({
@@ -87,9 +92,40 @@ app.patch('/:id', zValidator('json', planUpdateSchema), async (c) => {
   const id = c.req.param('id');
   const body = c.req.valid('json');
   const db = getDb(c.env);
+  const current = await db.select().from(plans).where(eq(plans.id, id)).get();
+  if (!current) throw notFound('Plan not found');
+  let providerPrice: {
+    paddleLivePriceId?: string;
+    paddleTestPriceId?: string;
+  } = {};
+  const changesCheckoutTerms = (
+    ['name', 'amount', 'currency', 'interval', 'trialDays'] as const
+  ).some(
+    (field) => body[field] !== undefined && body[field] !== current[field]
+  );
+  if (changesCheckoutTerms) {
+    const next = { ...current, ...body };
+    const environment =
+      c.get('environment') ??
+      (await resolveProjectEnvironment(c.env, current.projectId));
+    const config = getPaddleConfig(c.env, environment);
+    const product = await createPaddleProduct(config, next.name);
+    const price = await createPaddlePrice(
+      config,
+      product.id,
+      next.amount,
+      next.currency,
+      next.interval as 'month' | 'year',
+      next.trialDays
+    );
+    providerPrice =
+      environment === 'live'
+        ? { paddleLivePriceId: price.id }
+        : { paddleTestPriceId: price.id };
+  }
   const updated = await db
     .update(plans)
-    .set({ ...body, updatedAt: new Date() })
+    .set({ ...body, ...providerPrice, updatedAt: new Date() })
     .where(eq(plans.id, id))
     .returning()
     .get();
@@ -105,7 +141,9 @@ app.post('/:id/sync', async (c) => {
   const plan = await db.select().from(plans).where(eq(plans.id, id)).get();
   if (!plan) throw notFound('Plan not found');
   try {
-    const environment = await resolveProjectEnvironment(c.env, plan.projectId);
+    const environment =
+      c.get('environment') ??
+      (await resolveProjectEnvironment(c.env, plan.projectId));
     const config = getPaddleConfig(c.env, environment);
     const product = await createPaddleProduct(config, plan.name);
     const price = await createPaddlePrice(
@@ -146,7 +184,9 @@ app.post('/:id/lock-quantity', async (c) => {
   const db = getDb(c.env);
   const plan = await db.select().from(plans).where(eq(plans.id, id)).get();
   if (!plan) throw notFound('Plan not found');
-  const environment = await resolveProjectEnvironment(c.env, plan.projectId);
+  const environment =
+    c.get('environment') ??
+    (await resolveProjectEnvironment(c.env, plan.projectId));
   const config = getPaddleConfig(c.env, environment);
   const priceIds = [
     ...new Set(

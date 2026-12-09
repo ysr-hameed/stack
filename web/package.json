@@ -11,7 +11,8 @@
     "lint": "oxlint",
     "typecheck": "tsc -b --noEmit",
     "deploy": "pnpm build && wrangler deploy --config wrangler.stack-frontend.jsonc",
-    "cf:typegen": "wrangler types"
+    "cf:typegen": "wrangler types",
+    "test": "vitest run"
   },
   "dependencies": {
     "@slyxup/core": "workspace:*",
@@ -31,6 +32,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.1.0",
+    "marked": "^18.4.1",
     "oxlint": "^1.79.0",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",

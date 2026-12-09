@@ -3,14 +3,15 @@ import app from '../src/routes/entitlements';
 import { getDb } from '../src/lib/db';
 
 vi.mock('../src/middleware/auth', () => ({ requireUser: async (c: { set: (key: string, value: string) => void }, next: () => Promise<void>) => { c.set('userId', 'user'); await next(); } }));
+vi.mock('../src/services/paddle-config', () => ({ resolveProjectEnvironment: vi.fn().mockResolvedValue('test') }));
 vi.mock('../src/lib/db', () => ({ getDb: vi.fn() }));
 
 describe('entitlements endpoint', () => {
   const get = vi.fn();
   beforeEach(() => {
     vi.resetAllMocks();
-    const query = { select: vi.fn(), from: vi.fn(), where: vi.fn(), orderBy: vi.fn(), limit: vi.fn(), get };
-    for (const method of [query.select, query.from, query.where, query.orderBy, query.limit]) method.mockReturnValue(query);
+    const query = { select: vi.fn(), from: vi.fn(), where: vi.fn(), orderBy: vi.fn(), limit: vi.fn(), innerJoin: vi.fn(), all: vi.fn().mockResolvedValue([]), get };
+    for (const method of [query.select, query.from, query.where, query.orderBy, query.limit, query.innerJoin]) method.mockReturnValue(query);
     vi.mocked(getDb).mockReturnValue(query as unknown as ReturnType<typeof getDb>);
   });
   it('requires an explicit project', async () => {

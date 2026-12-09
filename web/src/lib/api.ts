@@ -194,6 +194,8 @@ export async function forgotPassword(
 
 export interface Project {
   userCount?: number;
+  keyCount?: number;
+  domainCount?: number;
   id: string;
   name: string;
   slug: string;
@@ -753,3 +755,43 @@ export async function listInvoices(
     },
   };
 }
+
+// Operator sessions authorize these routes; no browser receives a secret key.
+export const billingManagement = {
+  coupons: (projectId: string) =>
+    billing<{ coupons: import('@slyxup/core').ManagedCoupon[] }>(
+      `/v1/admin/coupons?projectId=${encodeURIComponent(projectId)}`
+    ),
+  createCoupon: (
+    projectId: string,
+    input: import('@slyxup/core').CouponInput
+  ) =>
+    billing('/v1/admin/coupons', {
+      method: 'POST',
+      body: JSON.stringify({ ...input, projectId }),
+    }),
+  archiveCoupon: (id: string) =>
+    billing(`/v1/admin/coupons/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  refunds: (projectId: string) =>
+    billing<{ refunds: import('@slyxup/core').RefundRequest[] }>(
+      `/v1/admin/refunds?projectId=${encodeURIComponent(projectId)}`
+    ),
+  reviewRefund: (id: string, decision: 'approve' | 'reject', note: string) =>
+    billing(`/v1/admin/refunds/${encodeURIComponent(id)}/${decision}`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    }),
+  customer: (projectId: string, userId: string) =>
+    billing<import('@slyxup/core').CustomerBillingDetails>(
+      `/v1/admin/customers/${encodeURIComponent(userId)}?projectId=${encodeURIComponent(projectId)}`
+    ),
+  grant: (projectId: string, input: import('@slyxup/core').AccessGrantInput) =>
+    billing('/v1/admin/grants', {
+      method: 'POST',
+      body: JSON.stringify({ ...input, projectId }),
+    }),
+  revokeGrant: (id: string) =>
+    billing(`/v1/admin/grants/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
