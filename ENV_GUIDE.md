@@ -89,3 +89,31 @@ SDK publication stays a separate manual **3. Release** workflow on main: review
 UI previews and committed package versions before triggering it. An unpublished
 UI preview is not an npm release. The old placeholder staging job is removed;
 production dispatch never silently deploys incomplete staging configuration.
+
+## Weekly database backups and manual recovery checks
+
+`.github/workflows/backups.yml` schedules both databases every Sunday at 03:00
+UTC (08:30 India time). GitHub may delay scheduled runs. The admin sidebar's
+**Run manual backup** opens this workflow; choose **Run workflow** using an
+account with repository write access. No GitHub token is exposed to the browser.
+The job uses the existing `CLOUDFLARE_API_TOKEN` GitHub secret, with D1 export
+access on the auth/billing accounts and R2 object write/read on the web account.
+It does not modify any runtime Worker secret.
+
+Exports go to the private `slyxup-stack-database-backups` R2 bucket in the web
+account, under `auth/` and `billing/`, with timestamped gzip SQL dumps and SHA-256
+manifests. Each export is first restored into isolated SQLite, checked for
+integrity, required tables and foreign-key violations, then uploaded and
+read back to verify the checksum. Dump contents never appear in logs or public
+GitHub artifacts. Temporary plaintext files are removed in a finally block.
+The exports include sensitive user/session data: keep this bucket private and
+restrict its Cloudflare access. Retention is currently indefinite; configure
+an R2 lifecycle policy to match your recovery requirements.
+
+These are independent database snapshots, not one cross-service transaction.
+They do not back up KV entries, Worker secrets or other R2 objects. D1 Time
+Travel remains an independent recovery option. Before restoring production,
+download the selected object, verify its manifest hash, decompress it and
+import it into a **new isolated D1 database**; verify schema, row counts and
+application behavior before deliberately switching bindings. Never run a
+production restore as an automatic step in deployment or backup CI.

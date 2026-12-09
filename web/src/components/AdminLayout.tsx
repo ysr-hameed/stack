@@ -2,6 +2,7 @@ import {
   ArrowUpRight,
   Blocks,
   BookOpen,
+  DatabaseBackup,
   FolderKanban,
   KeyRound,
   LogOut,
@@ -126,6 +127,16 @@ export function AdminLayout() {
         icon={FolderKanban}
         label="Projects"
       />
+      <a
+        className="nav-item"
+        href="https://github.com/ysr-hameed/stack/actions/workflows/backups.yml"
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Open GitHub Actions, then choose Run workflow. Repository write access required."
+      >
+        <DatabaseBackup className="size-4" /> Run manual backup
+        <ArrowUpRight className="ml-auto size-3" />
+      </a>
       <p className="px-3 pt-7 pb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-[#75857b]">
         Build with SlyxUp
       </p>

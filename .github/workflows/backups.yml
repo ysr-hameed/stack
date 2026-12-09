@@ -1,0 +1,28 @@
+name: "4. Database backups — private R2"
+on:
+  schedule:
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: database-backups
+  cancel-in-progress: false
+jobs:
+  backup:
+    if: github.repository == 'ysr-hameed/stack' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Export, restore-check, upload and verify both databases
+        run: node scripts/backup-databases.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          AUTH_ACCOUNT_ID: ${{ vars.AUTH_ACCOUNT_ID }}
+          BILLING_ACCOUNT_ID: ${{ vars.BILLING_ACCOUNT_ID }}
+          BACKUP_ACCOUNT_ID: ${{ vars.WEB_ACCOUNT_ID }}
