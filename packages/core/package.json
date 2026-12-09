@@ -1,7 +1,7 @@
 {
   "name": "@slyxup/core",
-  "version": "3.3.0",
-  "description": "@slyxup/core \u2014 SlyxUp SDK",
+  "version": "3.4.0",
+  "description": "@slyxup/core — SlyxUp SDK",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

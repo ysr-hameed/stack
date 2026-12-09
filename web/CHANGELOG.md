@@ -1,5 +1,13 @@
 # web
 
+## 1.0.5
+
+### Patch Changes
+
+- Updated dependencies [3d93ae9]
+  - @slyxup/core@3.4.0
+  - @slyxup/ui@3.4.0
+
 ## 1.0.4
 
 ### Patch Changes

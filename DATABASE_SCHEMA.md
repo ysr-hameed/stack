@@ -32,3 +32,7 @@ unique intent and indexed coupon/user usage. A conditional `INSERT … SELECT`
 checks capacity and inserts the reservation in one SQLite write. This prevents
 concurrent checkouts from exceeding a coupon's global or per-user allowance.
 Auth owns the authoritative project membership and user association checks.
+
+### Billing environment attribution (migration 0007)
+
+New checkout intents record their `test` or `live` environment. Subscription webhooks persist the validated provider environment; transaction webhooks inherit it from the checkout intent or subscription. Existing rows remain nullable because historic provider attribution must not be guessed. Reconcile historic null rows against the Paddle provider before using them for automated live/test partitioning.

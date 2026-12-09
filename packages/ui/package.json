@@ -1,7 +1,7 @@
 {
   "name": "@slyxup/ui",
-  "version": "3.3.0",
-  "description": "SlyxUp UI components \u2014 auth, billing, Paddle checkout",
+  "version": "3.4.0",
+  "description": "SlyxUp UI components — auth, billing, Paddle checkout",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

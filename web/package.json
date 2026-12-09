@@ -1,8 +1,8 @@
 {
   "name": "web",
   "private": true,
-  "version": "1.0.4",
-  "description": "SlyxUp Admin \u2014 control panel + docs for the SlyxUp Stack (React 19 + Vite + Tailwind v4)",
+  "version": "1.0.5",
+  "description": "SlyxUp Admin — control panel + docs for the SlyxUp Stack (React 19 + Vite + Tailwind v4)",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173",

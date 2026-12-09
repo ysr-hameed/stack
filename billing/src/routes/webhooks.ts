@@ -251,6 +251,10 @@ async function applySubscriptionEvent(
     userId,
     projectId,
     planId,
+    environment:
+      config.environment === 'production'
+        ? ('live' as const)
+        : ('test' as const),
     status: mapSubStatus(data.status),
     currentPeriodStart: parseDate(data.current_billing_period?.starts_at),
     currentPeriodEnd: parseDate(data.current_billing_period?.ends_at),
@@ -276,6 +280,7 @@ async function applySubscriptionEvent(
         userId: values.userId,
         projectId: values.projectId,
         planId: values.planId,
+        environment: values.environment,
         status: values.status,
         currentPeriodStart: values.currentPeriodStart,
         currentPeriodEnd: values.currentPeriodEnd,
@@ -301,11 +306,13 @@ async function applyTransactionCompleted(
   if (!Number.isFinite(total)) return;
 
   let subscriptionId: string | undefined;
+  let environment: 'test' | 'live' | null = null;
   const intent = await db
     .select()
     .from(checkoutIntents)
     .where(eq(checkoutIntents.paddleTransactionId, data.id))
     .get();
+  environment = intent?.environment ?? null;
   let userId = intent?.userId;
   let projectId = intent?.projectId;
   if (intent && data.customer_id !== intent.paddleCustomerId)
@@ -317,12 +324,14 @@ async function applyTransactionCompleted(
         id: subscriptions.id,
         userId: subscriptions.userId,
         projectId: subscriptions.projectId,
+        environment: subscriptions.environment,
       })
       .from(subscriptions)
       .where(eq(subscriptions.paddleSubscriptionId, data.subscription_id))
       .get();
     if (sub) {
       subscriptionId = sub.id;
+      environment ??= sub.environment;
       userId ??= sub.userId;
       projectId ??= sub.projectId;
     }
@@ -338,6 +347,7 @@ async function applyTransactionCompleted(
       paddleTransactionId: data.id,
       lastEventAt: occurredAt,
       subscriptionId: subscriptionId ?? null,
+      environment,
       userId,
       projectId,
       amount: total,

@@ -46,7 +46,10 @@ app.get('/:id', rateLimit, async (c) => {
   }
 
   const intent = await getDb(c.env)
-    .select({ projectId: checkoutIntents.projectId })
+    .select({
+      projectId: checkoutIntents.projectId,
+      environment: checkoutIntents.environment,
+    })
     .from(checkoutIntents)
     .where(eq(checkoutIntents.paddleTransactionId, id))
     .get();
@@ -54,7 +57,8 @@ app.get('/:id', rateLimit, async (c) => {
     return c.json({ ok: false, error: 'Transaction not found' }, 404);
   const config = getPaddleConfig(
     c.env,
-    await resolveProjectEnvironment(c.env, intent.projectId)
+    intent.environment ??
+      (await resolveProjectEnvironment(c.env, intent.projectId))
   );
 
   try {

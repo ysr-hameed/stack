@@ -39,7 +39,7 @@ import { Seo } from '../components/Seo';
 import { Logo } from '../components/marketing';
 import { Input } from '../components/ui';
 
-const UI_VERSION = '3.4 preview';
+const UI_VERSION = '3.4.0';
 
 const DEMO_PLANS = [
   {

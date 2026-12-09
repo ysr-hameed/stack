@@ -90,6 +90,8 @@ export const subscriptions = sqliteTable(
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
     projectId: text('project_id').notNull(),
+    // Nullable only for pre-migration records; reconcile with Paddle before use.
+    environment: text('environment', { enum: ['test', 'live'] }),
     userId: text('user_id').notNull(),
     planId: text('plan_id')
       .notNull()
@@ -137,6 +139,8 @@ export const invoices = sqliteTable(
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
     projectId: text('project_id').notNull(),
+    // Nullable only for pre-migration records; reconcile with Paddle before use.
+    environment: text('environment', { enum: ['test', 'live'] }),
     userId: text('user_id'),
     subscriptionId: text('subscription_id').references(() => subscriptions.id, {
       onDelete: 'set null',
@@ -249,6 +253,8 @@ export const checkoutIntents = sqliteTable('checkout_intents', {
     .$defaultFn(() => crypto.randomUUID()),
   userId: text('user_id').notNull(),
   projectId: text('project_id').notNull(),
+  // Nullable only for pre-migration records; reconcile with Paddle before use.
+  environment: text('environment', { enum: ['test', 'live'] }),
   planId: text('plan_id')
     .notNull()
     .references(() => plans.id, { onDelete: 'restrict' }),

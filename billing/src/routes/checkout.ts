@@ -275,6 +275,7 @@ app.post(
         id: intentId,
         userId,
         projectId: plan.projectId,
+        environment: billingEnvironment,
         planId: plan.id,
         paddleCustomerId,
       });

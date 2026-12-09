@@ -1,5 +1,16 @@
 # @slyxup/ui
 
+## 3.4.0
+
+### Minor Changes
+
+- 3d93ae9: Add server-only project-scoped billing management, controlled coupons, timed access grants and refund review APIs. Add consumer coupon checkout and refund requests, editable coupon/refund UI components, and distinctive Jakarta typography presets.
+
+### Patch Changes
+
+- Updated dependencies [3d93ae9]
+  - @slyxup/core@3.4.0
+
 ## 3.2.0
 
 ### Minor Changes
