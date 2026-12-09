@@ -65,17 +65,14 @@ export async function createPaddleCustomer(
     // fetch the existing Paddle customer by email and reuse it
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes('customer_already_exists') || msg.includes('409')) {
-      const list = await paddleFetch<{ data: PaddleCustomer[] }>(
-        config,
-        'GET',
-        `/customers?email=${encodeURIComponent(email)}`
+      const found = await findPaddleCustomerByEmail(config, email).catch(
+        () => null
       );
-      const found =
-        (list as unknown as { data: PaddleCustomer[] })?.data?.[0] ??
-        (Array.isArray(list) ? (list as unknown as PaddleCustomer[])[0] : null);
       if (found) return found;
       // Fallback: try to get the conflicting customer ID from the error detail and fetch it
-      const match = msg.match(/customer of id (ctm_[a-z0-9]+)/);
+      const match = msg.match(
+        /(?:customer of id|customer ID) (ctm_[a-z0-9]+)/i
+      );
       if (match) {
         return paddleFetch<PaddleCustomer>(
           config,
@@ -97,18 +94,19 @@ export async function findPaddleCustomerByEmail(
   email: string
 ): Promise<PaddleCustomer | null> {
   try {
-    const list = await paddleFetch<{ data: PaddleCustomer[] }>(
+    const list = await paddleFetch<PaddleCustomer[]>(
       config,
       'GET',
       `/customers?email=${encodeURIComponent(email)}`
     );
-    const found =
-      (list as unknown as { data: PaddleCustomer[] })?.data?.[0] ??
-      (Array.isArray(list) ? (list as unknown as PaddleCustomer[])[0] : null);
-    return found ?? null;
-  } catch {
-    // Paddle returns 404 for no-match — not an error we need to surface
-    return null;
+    return list?.[0] ?? null;
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message.startsWith('Paddle API error (404)')
+    )
+      return null;
+    throw error;
   }
 }
 
