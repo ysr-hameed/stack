@@ -79,6 +79,15 @@ export default {
     if (path.startsWith('/v1/oauth/')) return proxyAuthOAuth(request, env);
     if (path.startsWith('/v1/billing/')) return proxyBillingPay(request, env);
     if (path === '/llms-full.txt') return env.ASSETS.fetch(request);
+    if (path === '/privacy' || path === '/privacy/') {
+      const asset = new URL(request.url);
+      asset.pathname = '/privacy.html';
+      const response = await env.ASSETS.fetch(new Request(asset, request));
+      const headers = new Headers(response.headers);
+      headers.set('Content-Type', 'text/html; charset=utf-8');
+      headers.set('Cache-Control', 'public, max-age=300');
+      return new Response(response.body, { status: response.status, headers });
+    }
     if (path === '/docs' || path === '/docs/' || path.startsWith('/docs/')) {
       if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
       const raw = url.searchParams.get('format') ?? url.searchParams.get('raw');

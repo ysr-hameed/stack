@@ -12,6 +12,8 @@
       "/docs",
       "/docs/*",
       "/llms-full.txt",
+      "/privacy",
+      "/privacy/",
       "/v1/verification/*",
       "/v1/oauth/*",
       "/v1/billing/*"
