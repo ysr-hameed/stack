@@ -21,6 +21,36 @@ async function proxyBillingPay(request: Request, env: Env): Promise<Response> {
   });
 }
 
+/**
+ * Keep the OAuth provider callback on our branded hostname. Google/Chrome
+ * can flag a workers.dev callback as a look-alike of the product domain;
+ * proxying the callback through stack.slyxup.com avoids that interstitial
+ * while preserving the auth worker's state, PKCE and cookie checks.
+ */
+async function proxyAuthOAuth(request: Request, env: Env): Promise<Response> {
+  const incoming = new URL(request.url);
+  const target = new URL(incoming.pathname, env.AUTH_UPSTREAM);
+  target.search = incoming.search;
+  const headers = new Headers(request.headers);
+  headers.delete('Host');
+  const upstream = await fetch(
+    new Request(target, {
+      method: request.method,
+      headers,
+      body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body,
+      redirect: 'manual',
+    })
+  );
+  const responseHeaders = new Headers(upstream.headers);
+  responseHeaders.set('Cache-Control', 'no-store');
+  responseHeaders.set('Referrer-Policy', 'no-referrer');
+  return new Response(upstream.body, {
+    status: upstream.status,
+    statusText: upstream.statusText,
+    headers: responseHeaders,
+  });
+}
+
 // Always serve pre-rendered guides. The build renders the actual React docs
 // and emits complete Markdown alongside them; no user-agent detection.
 export default {
@@ -46,6 +76,7 @@ export default {
       responseHeaders.set('Referrer-Policy', 'no-referrer');
       return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
     }
+    if (path.startsWith('/v1/oauth/')) return proxyAuthOAuth(request, env);
     if (path.startsWith('/v1/billing/')) return proxyBillingPay(request, env);
     if (path === '/llms-full.txt') return env.ASSETS.fetch(request);
     if (path === '/docs' || path === '/docs/' || path.startsWith('/docs/')) {

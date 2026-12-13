@@ -13,6 +13,7 @@
       "/docs/*",
       "/llms-full.txt",
       "/v1/verification/*",
+      "/v1/oauth/*",
       "/v1/billing/*"
     ],
     "html_handling": "none"

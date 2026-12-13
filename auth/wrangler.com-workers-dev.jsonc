@@ -11,7 +11,7 @@
     "APP_URL": "https://email.slyxup.com",
     "EMAIL_LINK_URL": "https://stack.slyxup.com",
     "API_URL": "https://auth-slyxup-com.auth-0f4.workers.dev",
-    "HOSTED_AUTH_URL": "https://auth-slyxup-com.auth-0f4.workers.dev",
+    "HOSTED_AUTH_URL": "https://stack.slyxup.com",
     "CORS_ORIGINS": "https://email.slyxup.com,https://stack.slyxup.com,https://prompt.slyxup.com,https://soffice.slyxup.com,http://localhost:3000,http://localhost:5173,http://localhost:8787",
     "ALLOWED_REDIRECT_ORIGINS": "https://email.slyxup.com,https://stack.slyxup.com,https://prompt.slyxup.com,https://soffice.slyxup.com,https://smedia.slyxup.com,http://localhost:3000,http://localhost:5173,http://localhost:8787",
     // NOTE: OAuth client IDs are PUBLIC identifiers (exposed in redirect URLs).
